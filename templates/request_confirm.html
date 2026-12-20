@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+{% block title %}Request Submitted · {{ req.tracking_id }} — WinterCare{% endblock %}
+{% block content %}
+<div class="container-narrow">
+  <div class="panel" style="padding:36px 28px;">
+    <div style="text-align:center;">
+      <div class="feature-icon" style="width:60px;height:60px;margin:0 auto 12px;background:var(--low-bg);color:var(--low);">
+        <i data-lucide="clipboard-check" class="icon-lg"></i>
+      </div>
+      <span class="badge badge-{{ req.urgency|lower }}">{{ req.urgency }} Priority</span>
+      <h1 style="margin:10px 0 6px;">Shelter request recorded</h1>
+      <p class="muted" style="margin:0 auto 18px;max-width:520px;">Your request has been ranked using our rule-based Winter Priority Index and queued for smart matching.</p>
+      <div class="card" style="background:var(--bg-subtle);display:inline-block;padding:14px 26px;margin-bottom:22px;box-shadow:none;">
+        <div class="xs muted" style="font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Request Tracking ID</div>
+        <div class="mono" style="font-size:22px;font-weight:800;margin-top:4px;">{{ req.tracking_id }}</div>
+      </div>
+    </div>
+
+    <div class="card" style="background:var(--bg-subtle);box-shadow:none;display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-bottom:20px;">
+      <div class="wpi-ring {{ req.wpi.badge }}">{{ req.wpi.score }}<small>WPI</small></div>
+      <div style="flex:1;min-width:220px;">
+        <strong>Winter Priority Index: {{ req.wpi.category }}</strong>
+        <p class="small muted" style="margin:4px 0 0;">{{ req.wpi.explanation }}</p>
+        <p class="xs soft" style="margin:4px 0 0;">Rule-based heuristic — not an officially validated humanitarian risk assessment.</p>
+      </div>
+    </div>
+
+    <div class="grid-3 small">
+      <div><span class="soft">Shelter</span><br><strong>{{ req.name }}</strong></div>
+      <div><span class="soft">Item Needed</span><br><strong>{{ req.item }}</strong></div>
+      <div><span class="soft">Quantity</span><br><strong>{{ req.quantity }} units</strong></div>
+      <div><span class="soft">City</span><br><strong>{{ req.location }}{% if req.area %}, {{ req.area }}{% endif %}</strong></div>
+      <div><span class="soft">Beneficiaries</span><br><strong>{{ req.beneficiaries }}</strong></div>
+      <div><span class="soft">Required By</span><br><strong>{{ req.required_by or 'Not specified' }}</strong></div>
+    </div>
+
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:26px;">
+      <a href="{{ url_for('matching_page') }}" class="btn btn-primary">Run Smart Matching</a>
+      <a href="{{ url_for('wpi_page') }}" class="btn btn-secondary">View WPI Breakdown</a>
+      <a href="{{ url_for('track_page', tracking_id=req.tracking_id) }}" class="btn btn-secondary">Track Request</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

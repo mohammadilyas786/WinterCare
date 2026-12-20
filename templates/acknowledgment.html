@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+{% block title %}Non-Official Donation Acknowledgment · {{ donation.tracking_id }} — WinterCare{% endblock %}
+{% block content %}
+<div class="container-narrow">
+  <div class="no-print" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
+    <a href="{{ url_for('track_page', tracking_id=donation.tracking_id) }}" class="btn btn-secondary btn-sm"><i data-lucide="arrow-left" class="icon-sm"></i> Back to Tracking</a>
+    <button type="button" onclick="window.print()" class="btn btn-primary btn-sm"><i data-lucide="printer" class="icon-sm"></i> Print / Save as PDF</button>
+  </div>
+
+  <div class="panel" style="padding:36px;">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid var(--border);padding-bottom:18px;margin-bottom:20px;flex-wrap:wrap;gap:12px;">
+      <div>
+        <div style="font-size:24px;font-weight:800;letter-spacing:-0.02em;">WinterCare</div>
+        <div class="small muted">Intelligent Winter Relief &amp; Donation Management Platform</div>
+      </div>
+      <div style="text-align:right;">
+        <span class="badge badge-demo">Non-Official Acknowledgment</span>
+        <div class="mono small" style="margin-top:6px;font-weight:700;">{{ donation.tracking_id }}</div>
+      </div>
+    </div>
+
+    <div class="alert alert-warning">
+      <i data-lucide="info" class="icon"></i>
+      <span class="small"><strong>Important Notice:</strong> This document is a <strong>non-official platform acknowledgment</strong> generated from a local hackathon prototype. It is <strong>NOT a tax receipt</strong> or legal charitable certificate.</span>
+    </div>
+
+    <div class="grid-2 small" style="margin:22px 0;row-gap:16px;">
+      <div><span class="soft">Donor Name</span><br><strong style="font-size:16px;">{{ donation.name }}</strong></div>
+      <div><span class="soft">Recorded Date</span><br><strong>{{ donation.created|short_date }}</strong></div>
+      <div><span class="soft">Donation Category</span><br><strong>{{ donation.item }}</strong></div>
+      <div><span class="soft">Quantity Pledged</span><br><strong>{{ donation.quantity }} units</strong></div>
+      <div><span class="soft">Location</span><br><strong>{{ donation.location }}{% if donation.area %}, {{ donation.area }}{% endif %}</strong></div>
+      <div><span class="soft">Condition &amp; Mode</span><br><strong>{{ donation.condition }} · {{ donation.pickup_mode }}</strong></div>
+      <div><span class="soft">Allocated Units</span><br><strong>{{ donation.allocated }} units</strong></div>
+      <div><span class="soft">Delivered Units</span><br><strong>{{ donation.delivered }} units ({{ donation.status }})</strong></div>
+    </div>
+
+    {% if related_matches %}
+      <h3 style="font-size:14px;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-soft);margin-top:24px;">Allocation Record</h3>
+      <table>
+        <thead><tr><th>Delivery ID</th><th>Recipient Shelter</th><th>Qty</th><th>Status</th></tr></thead>
+        <tbody>
+          {% for m in related_matches %}
+            <tr>
+              <td class="mono xs">{{ m.tracking_id }}</td>
+              <td>{{ m.shelter }} ({{ m.location }})</td>
+              <td>{{ m.quantity }}</td>
+              <td>{{ m.status }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% endif %}
+
+    <div class="xs soft" style="margin-top:28px;padding-top:14px;border-top:1px solid var(--border);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+      <span>Generated: {{ generated_at|short_dt }} UTC</span>
+      <span>Record Source: LocalStack DynamoDB (WinterCareDonations)</span>
+    </div>
+  </div>
+</div>
+{% endblock %}

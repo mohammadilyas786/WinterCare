@@ -1,0 +1,109 @@
+{% extends 'base.html' %}
+{% block title %}Donation Inventory &amp; History — WinterCare{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="page-header">
+    <div>
+      <span class="eyebrow"><i data-lucide="package" class="icon-sm"></i> Donor Inventory</span>
+      <h1>Donations &amp; availability</h1>
+      <p>Statuses are derived consistently from live DynamoDB allocation and delivery records.</p>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <a href="{{ url_for('report', type='donations') }}" class="btn btn-secondary btn-sm"><i data-lucide="download" class="icon-sm"></i> Export CSV</a>
+      <a href="{{ url_for('donate_form') }}" class="btn btn-amber btn-sm"><i data-lucide="plus" class="icon-sm"></i> New Donation</a>
+    </div>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi-card"><span class="kpi-label">Total Pledged</span><div class="kpi-value">{{ summary.donated }}</div><div class="kpi-sub">{{ donations|length }} of {{ total_count }} records shown</div></div>
+    <div class="kpi-card"><span class="kpi-label">Remaining Available</span><div class="kpi-value">{{ summary.available }}</div><div class="kpi-sub">Ready for matching</div></div>
+    <div class="kpi-card"><span class="kpi-label">Allocated</span><div class="kpi-value">{{ summary.allocated }}</div><div class="kpi-sub">Assigned to shelters</div></div>
+    <div class="kpi-card"><span class="kpi-label">Delivered</span><div class="kpi-value">{{ summary.delivered }}</div><div class="kpi-sub">Confirmed received</div></div>
+  </div>
+
+  <form class="filter-bar" method="get" action="{{ url_for('donations_page') }}">
+    <div class="field" style="flex:2;">
+      <label for="q">Search</label>
+      <input id="q" name="q" value="{{ filters.q }}" placeholder="Donor, tracking ID, city, or item...">
+    </div>
+    <div class="field">
+      <label for="category">Category</label>
+      <select id="category" name="category">
+        <option value="">All categories</option>
+        {% for item in ITEMS %}<option {{ 'selected' if filters.category == item }}>{{ item }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="city">City</label>
+      <select id="city" name="city">
+        <option value="">All cities</option>
+        {% for city in cities %}<option {{ 'selected' if filters.city == city }}>{{ city }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="status">Status</label>
+      <select id="status" name="status">
+        <option value="">All statuses</option>
+        {% for s in statuses %}<option {{ 'selected' if filters.status == s }}>{{ s }}</option>{% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+    <a href="{{ url_for('donations_page') }}" class="btn btn-secondary btn-sm">Reset</a>
+  </form>
+
+  <div class="panel">
+    {% if donations %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Tracking ID</th>
+              <th>Donor</th>
+              <th>Location</th>
+              <th>Item &amp; Condition</th>
+              <th>Available / Total</th>
+              <th>Allocation</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for d in donations %}
+              {% set sbadge = 'ok' if d.status == 'Delivered' else ('high' if d.status == 'In Transit' else ('medium' if d.status == 'Partially Allocated' else 'info')) %}
+              <tr>
+                <td><a class="mono small" href="{{ url_for('track_page', tracking_id=d.tracking_id) }}">{{ d.tracking_id }}</a></td>
+                <td>
+                  <strong>{{ d.name }}</strong>
+                  {% if d.is_demo %}<span class="badge badge-demo" style="padding:1px 6px;font-size:10px;margin-left:4px;">Demo</span>{% endif %}
+                  <div class="xs soft">{{ d.pickup_mode }} · {{ d.created|short_date }}</div>
+                </td>
+                <td>{{ d.location }}{% if d.area %}<div class="xs soft">{{ d.area }}</div>{% endif %}</td>
+                <td><strong>{{ d.item }}</strong><div class="xs soft">{{ d.condition }}</div></td>
+                <td><strong>{{ d.remaining }}</strong> / {{ d.quantity }}</td>
+                <td style="min-width:120px;">
+                  <div class="xs muted">{{ d.allocation_pct }}% allocated</div>
+                  <div class="progress-track"><div class="progress-fill" style="width: {{ d.allocation_pct }}%"></div></div>
+                </td>
+                <td><span class="badge badge-{{ sbadge }}">{{ d.status }}</span></td>
+                <td>
+                  <div style="display:flex;gap:6px;">
+                    <a class="btn btn-secondary btn-sm" href="{{ url_for('track_page', tracking_id=d.tracking_id) }}">Track</a>
+                    <a class="btn btn-secondary btn-sm" href="{{ url_for('acknowledgment', donation_id=d.donation_id) }}" title="Printable acknowledgment"><i data-lucide="printer" class="icon-sm"></i></a>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <div class="feature-icon"><i data-lucide="package-open" class="icon-lg"></i></div>
+        <h3>No matching donations</h3>
+        <p>Try clearing your filters or register a new winter donation.</p>
+        <a href="{{ url_for('donate_form') }}" class="btn btn-primary btn-sm">Donate Essentials</a>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

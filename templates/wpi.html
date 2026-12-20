@@ -1,0 +1,115 @@
+{% extends 'base.html' %}
+{% block title %}Winter Priority Index &amp; Weather Intelligence — WinterCare{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="page-header">
+    <div>
+      <span class="eyebrow"><i data-lucide="thermometer-snowflake" class="icon-sm"></i> Weather-Aware Relief Intelligence</span>
+      <h1>Winter Priority Index (WPI)</h1>
+      <p>Composite 0–100 priority score assisting resource allocation across active shelters. Live weather is fetched from the free Open-Meteo API with 30-minute caching and graceful fallback.</p>
+    </div>
+    <a href="{{ url_for('wpi_page', refresh='1') }}" class="btn btn-secondary btn-sm"><i data-lucide="refresh-cw" class="icon-sm"></i> Refresh Live Weather</a>
+  </div>
+
+  <div class="alert alert-info">
+    <i data-lucide="info" class="icon"></i>
+    <div>
+      <strong>Methodology &amp; Disclaimer:</strong> WPI is a transparent rule-based heuristic built for this hackathon prototype—it is <strong>not</strong> an officially validated humanitarian risk assessment. Weights: Urgency (30) · Beneficiaries (20) · Unfulfilled Demand (20) · Waiting Duration (10) · Required-By Proximity (10) · Weather Severity (10, normalized across 90 pts when live weather is unreachable). Tiers: <strong>80–100 Critical</strong>, <strong>60–79 High</strong>, <strong>40–59 Moderate</strong>, <strong>0–39 Low</strong>.
+    </div>
+  </div>
+
+  <!-- Live Weather Cards -->
+  <section class="section-tight" style="margin-bottom:24px;">
+    <div class="panel-head">
+      <div>
+        <h2 style="margin:0;">City cold-weather status</h2>
+        <span class="xs muted">{{ live_weather_count }} of {{ weather_list|length }} supported location(s) showing live Open-Meteo readings. Zero temperature values are ever fabricated.</span>
+      </div>
+    </div>
+    {% if weather_list %}
+      <div class="grid-3">
+        {% for w in weather_list %}
+          <article class="card">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+              <div>
+                <h3 style="margin:0;font-size:17px;">{{ w.city }}</h3>
+                <div class="xs soft">{{ w.state or 'Reference coordinates' }}</div>
+              </div>
+              {% if w.available %}
+                <span class="badge badge-{{ w.risk_badge }}">{{ w.risk_level }}</span>
+              {% else %}
+                <span class="badge badge-info">Unavailable</span>
+              {% endif %}
+            </div>
+
+            {% if w.available %}
+              <div style="display:flex;align-items:baseline;gap:14px;margin:14px 0 10px;">
+                <span style="font-size:32px;font-weight:800;letter-spacing:-0.03em;">{{ w.current_temp_c }}°C</span>
+                <span class="small muted">Min forecast: <strong>{{ w.min_temp_c }}°C</strong></span>
+              </div>
+              <div class="xs muted" style="margin-bottom:8px;">
+                {{ w.condition }}{% if w.wind_kmh is not none %} · Wind {{ w.wind_kmh }} km/h{% endif %} · {{ w.source }}{% if w.cached %} (cached){% endif %}
+              </div>
+              <p class="xs" style="margin:0;padding:10px;background:var(--bg-subtle);border-radius:8px;color:var(--text-muted);">
+                <strong>Recommendation:</strong> {{ w.recommendation }}
+              </p>
+            {% else %}
+              <p class="small muted" style="margin:14px 0 0;">{{ w.error }}</p>
+            {% endif %}
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="panel"><p class="muted small" style="margin:0;">Add donations or shelter requests to view live city weather intelligence.</p></div>
+    {% endif %}
+  </section>
+
+  <!-- Shelter WPI Breakdown -->
+  <div class="panel">
+    <div class="panel-head">
+      <h2>Ranked shelter WPI breakdown</h2>
+      <a href="{{ url_for('matching_page') }}" class="btn btn-primary btn-sm">Open Smart Matching</a>
+    </div>
+    {% if requests %}
+      <div style="display:grid;gap:16px;">
+        {% for r in requests %}
+          <article class="card" style="background:var(--bg-subtle);box-shadow:none;padding:18px;">
+            <div style="display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap;">
+              <div class="wpi-ring {{ r.wpi.badge }}">{{ r.wpi.score|round(0)|int }}<small>WPI</small></div>
+              <div style="flex:1;min-width:260px;">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <strong style="font-size:16px;">{{ r.name }}</strong>
+                  <span class="badge badge-{{ r.wpi.badge }}">{{ r.wpi.category }}</span>
+                  <span class="badge badge-{{ r.urgency|lower }}">{{ r.urgency }} Urgency</span>
+                  {% if r.is_demo %}<span class="badge badge-demo">Demo</span>{% endif %}
+                </div>
+                <div class="xs soft" style="margin-top:3px;">{{ r.location }} · {{ r.remaining }} / {{ r.quantity }} {{ r.item }} pending · {{ r.beneficiaries }} beneficiaries{% if r.beneficiaries_estimated %} (est.){% endif %}</div>
+                <p class="small muted" style="margin:8px 0 12px;">{{ r.wpi.explanation }}</p>
+                <div class="grid-3" style="gap:10px;">
+                  {% for factor in r.wpi.breakdown %}
+                    <div style="background:var(--bg-elev);border:1px solid var(--border);border-radius:8px;padding:9px 11px;">
+                      <div class="xs muted" style="display:flex;justify-content:space-between;">
+                        <span>{{ factor.factor }}</span>
+                        <strong>{% if factor.factor == 'Weather severity' and not factor.available %}N/A{% else %}{{ factor.points }}/{{ factor.max }}{% endif %}</strong>
+                      </div>
+                      <div class="progress-track" style="height:6px;margin:5px 0;">
+                        <div class="progress-fill {{ r.wpi.badge if r.wpi.badge in ('critical', 'high') else '' }}" style="width: {{ (factor.points / factor.max * 100)|round(0)|int }}%"></div>
+                      </div>
+                      <div class="xs soft">{{ factor.detail }}</div>
+                    </div>
+                  {% endfor %}
+                </div>
+              </div>
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <h3>No shelter requests to rank</h3>
+        <p>Submit a shelter request or run <span class="mono">seed_demo.py</span> to calculate Winter Priority Index scores.</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

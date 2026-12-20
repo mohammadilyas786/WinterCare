@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+{% block title %}Guided Judge Demo Workflow — WinterCare{% endblock %}
+{% block content %}
+<div class="container-narrow">
+  <div class="page-header">
+    <div>
+      <span class="eyebrow"><i data-lucide="book-open" class="icon-sm"></i> Hackathon Evaluation Guide</span>
+      <h1>Guided 9-step demo workflow</h1>
+      <p>Follow this live checklist to evaluate WinterCare end to end. Checkmarks update dynamically from actual LocalStack DynamoDB records.</p>
+    </div>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi-card"><span class="kpi-label">Donations</span><div class="kpi-value">{{ counts.donations }}</div><div class="kpi-sub">Total batches</div></div>
+    <div class="kpi-card"><span class="kpi-label">Requests</span><div class="kpi-value">{{ counts.requests }}</div><div class="kpi-sub">Shelter demands</div></div>
+    <div class="kpi-card"><span class="kpi-label">Allocations</span><div class="kpi-value">{{ counts.matches }}</div><div class="kpi-sub">Atomic matches</div></div>
+    <div class="kpi-card"><span class="kpi-label">Demo Records</span><div class="kpi-value">{{ counts.demo_records }}</div><div class="kpi-sub">Fictional sample data</div></div>
+  </div>
+
+  <div class="panel" style="margin-bottom:20px;">
+    <h2 style="margin-top:0;">Seed fictional demonstration data</h2>
+    <p class="small muted">The seed script is <strong>idempotent</strong>—repeated execution will never duplicate sample records or overwrite user-created donations or allocations.</p>
+    <pre style="background:var(--navy-950);color:#e0f2fe;padding:14px 16px;border-radius:10px;overflow:auto;margin:0;font-size:13px;"><code>.\venv\Scripts\python.exe seed_demo.py</code></pre>
+  </div>
+
+  <div class="panel">
+    <div style="display:grid;gap:12px;">
+      {% for st in steps %}
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px;border-radius:12px;border:1px solid var(--border);background:{{ 'var(--low-bg)' if st.done else 'var(--bg-subtle)' }};flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:12px;">
+            <span class="step-num" style="margin:0;background:{{ 'var(--teal-600)' if st.done else 'var(--navy-900)' }};">{% if st.done %}✓{% else %}{{ st.num }}{% endif %}</span>
+            <div>
+              <strong>{{ st.title }}</strong>
+              <div class="xs muted">{{ 'Completed based on current database state' if st.done else 'Ready to demonstrate' }}</div>
+            </div>
+          </div>
+          <a href="{{ st.href }}" class="btn btn-sm {{ 'btn-secondary' if st.done else 'btn-primary' }}">{{ st.cta }} →</a>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

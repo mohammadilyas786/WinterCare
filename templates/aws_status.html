@@ -1,0 +1,116 @@
+{% extends 'base.html' %}
+{% block title %}AWS &amp; LocalStack Integration — WinterCare{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="page-header">
+    <div>
+      <span class="eyebrow"><i data-lucide="cloud" class="icon-sm"></i> Cloud Architecture Diagnostics</span>
+      <h1>AWS &amp; LocalStack integration</h1>
+      <p>Live status of emulated AWS services, DynamoDB tables, and in-session operations. Credentials and authentication tokens are never exposed.</p>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <a href="{{ url_for('aws_status', format='json') }}" class="btn btn-secondary btn-sm"><i data-lucide="braces" class="icon-sm"></i> Raw JSON</a>
+      <a href="{{ url_for('aws_status') }}" class="btn btn-primary btn-sm"><i data-lucide="refresh-cw" class="icon-sm"></i> Re-check</a>
+    </div>
+  </div>
+
+  <div class="alert alert-info">
+    <i data-lucide="server" class="icon"></i>
+    <span><strong>Local Emulation Notice:</strong> All AWS services in this prototype are emulated locally via <strong>LocalStack {{ info.localstack.version }} ({{ info.localstack.edition }})</strong> inside Docker Compose. No paid AWS account or personal AWS billing is required.</span>
+  </div>
+
+  {% if info.error %}
+    <div class="alert alert-error">
+      <i data-lucide="alert-triangle" class="icon"></i>
+      <span>{{ info.error }}</span>
+    </div>
+  {% endif %}
+
+  <!-- Status KPIs -->
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <span class="kpi-label">Connection Status</span>
+      <div class="kpi-value" style="font-size:22px;color:var(--{{ 'low' if info.connected else 'crit' }});">{{ info.status }}</div>
+      <div class="kpi-sub">Endpoint: {{ info.endpoint }}</div>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">DynamoDB Service</span>
+      <div class="kpi-value" style="font-size:22px;text-transform:capitalize;">{{ info.localstack.dynamodb }}</div>
+      <div class="kpi-sub">Region: {{ info.region }}</div>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Probe Latency</span>
+      <div class="kpi-value" style="font-size:22px;">{{ info.latency_ms }} ms</div>
+      <div class="kpi-sub">Consistent scan check</div>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Session Transactions</span>
+      <div class="kpi-value" style="font-size:22px;">{{ info.metrics.transactions }}</div>
+      <div class="kpi-sub">{{ info.metrics.conditional_conflicts }} conflict(s) blocked</div>
+    </div>
+  </div>
+
+  <!-- Application Architecture -->
+  <div class="panel" style="margin-bottom:20px;">
+    <h2 style="margin-top:0;">Application architecture</h2>
+    <div class="arch-flow">
+      <div class="arch-node"><i data-lucide="globe" class="icon-lg" style="margin:auto;color:var(--teal-600);"></i><strong>Browser UI</strong><span>Jinja2, Chart.js, Leaflet</span></div>
+      <div class="arch-node"><i data-lucide="shield-check" class="icon-lg" style="margin:auto;color:var(--amber-600);"></i><strong>Flask App Server</strong><span>CSRF, validation, REST APIs</span></div>
+      <div class="arch-node"><i data-lucide="git-compare-arrows" class="icon-lg" style="margin:auto;color:var(--teal-600);"></i><strong>Core Engines</strong><span>Smart Matching + WPI</span></div>
+      <div class="arch-node"><i data-lucide="code-2" class="icon-lg" style="margin:auto;color:var(--ice-500);"></i><strong>AWS Boto3 SDK</strong><span>transact_write_items</span></div>
+      <div class="arch-node"><i data-lucide="database" class="icon-lg" style="margin:auto;color:var(--ice-500);"></i><strong>LocalStack DynamoDB</strong><span>5 PAY_PER_REQUEST tables</span></div>
+    </div>
+  </div>
+
+  <!-- DynamoDB Tables -->
+  <div class="panel" style="margin-bottom:20px;">
+    <div class="panel-head">
+      <h2>DynamoDB tables</h2>
+      <span class="xs muted">In-session reads: {{ info.metrics.reads }} · writes: {{ info.metrics.writes }} · errors: {{ info.metrics.errors }}</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Table Name</th>
+            <th>Partition Key</th>
+            <th>Status</th>
+            <th>Item Count</th>
+            <th>Responsibility</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for t in info.table_details %}
+            <tr>
+              <td class="mono"><strong>{{ t.name }}</strong></td>
+              <td class="mono small">{{ t.key }} (S)</td>
+              <td><span class="badge badge-{{ 'ok' if t.exists else 'critical' }}">{{ t.status }}</span></td>
+              <td><strong>{{ t.item_count if t.item_count is not none else '—' }}</strong></td>
+              <td class="small muted">{{ t.description }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Optional AWS Services (Transparently Reported) -->
+  <div class="panel">
+    <h2 style="margin-top:0;">Optional AWS services status</h2>
+    <p class="small muted" style="margin-top:0;">WinterCare prioritizes a rock-solid, fully tested DynamoDB architecture over adding unverified services. Optional services are honestly reported as disabled when not enabled in LocalStack.</p>
+    <div class="grid-3">
+      {% for svc in info.optional_services %}
+        <div class="card" style="background:var(--bg-subtle);box-shadow:none;padding:16px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <strong>{{ svc.name }}</strong>
+            <span class="badge badge-info">{{ svc.state }}</span>
+          </div>
+          <div class="xs muted" style="margin-bottom:6px;">{{ svc.role }}</div>
+          <div class="xs soft">{{ svc.note }}</div>
+        </div>
+      {% endfor %}
+    </div>
+    <p class="xs soft" style="margin:14px 0 0;"><i data-lucide="lock" class="icon-sm" style="vertical-align:-3px"></i> {{ info.credentials_mode }}.</p>
+  </div>
+</div>
+{% endblock %}

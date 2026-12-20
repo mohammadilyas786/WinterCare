@@ -1,0 +1,169 @@
+{% extends 'base.html' %}
+{% block title %}Interactive Relief Map — WinterCare{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
+{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="page-header">
+    <div>
+      <span class="eyebrow"><i data-lucide="map" class="icon-sm"></i> Geospatial Relief View</span>
+      <h1>Interactive relief coverage map</h1>
+      <p>Locations use reference city centroids for demonstration—never real shelter street addresses. Map tiles provided by OpenStreetMap contributors.</p>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+      <select id="map-urgency-filter" aria-label="Filter by urgency" style="width:auto;min-width:160px;">
+        <option value="">All urgency zones</option>
+        <option value="Critical">Critical only</option>
+        <option value="High">High &amp; Critical</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-bottom:20px;">
+    <div id="relief-map" aria-label="Map of winter relief cities"></div>
+    <div id="map-fallback" class="alert alert-info" style="display:none;margin-top:14px;margin-bottom:0;">
+      <i data-lucide="wifi-off" class="icon"></i>
+      <span>Interactive map library or tiles are currently unavailable. Use the complete list-view fallback below.</span>
+    </div>
+    <div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:12px;" class="xs muted">
+      <span><strong style="color:#dc2626;">●</strong> Critical relief zone</span>
+      <span><strong style="color:#ea580c;">●</strong> High priority zone</span>
+      <span><strong style="color:#d97706;">●</strong> Moderate priority</span>
+      <span><strong style="color:#0d9488;">●</strong> Balanced / supply hub</span>
+      <span style="margin-left:auto;">© OpenStreetMap contributors</span>
+    </div>
+  </div>
+
+  <!-- Always-accessible list-view fallback -->
+  <div class="panel">
+    <div class="panel-head">
+      <h2>City list view (accessible fallback)</h2>
+      <span class="xs muted">{{ city_summary|length }} city/cities tracked</span>
+    </div>
+    {% if city_summary %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>City</th>
+              <th>Shelters</th>
+              <th>Critical</th>
+              <th>Max WPI</th>
+              <th>Available Supply</th>
+              <th>Pending Demand</th>
+              <th>Delivered</th>
+              <th>Top Urgency</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for c in city_summary %}
+              <tr>
+                <td><strong>{{ c.city }}</strong>{% if c.info %}<div class="xs soft">{{ c.info.state }} ({{ c.info.lat }}, {{ c.info.lon }})</div>{% endif %}</td>
+                <td>{{ c.shelters }}</td>
+                <td>{{ c.critical_count }}</td>
+                <td><strong>{{ c.max_wpi }}</strong></td>
+                <td>{{ c.available_units }}</td>
+                <td><strong>{{ c.pending_units }}</strong></td>
+                <td>{{ c.delivered_units }}</td>
+                <td><span class="badge badge-{{ c.urgency_top|lower }}">{{ c.urgency_top }}</span></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="small muted" style="margin:0;">No geographic records yet. Add donations or requests using supported cities.</p>
+    {% endif %}
+  </div>
+</div>
+
+<script id="map-markers-json" type="application/json">{{ markers|tojson }}</script>
+{% endblock %}
+
+{% block scripts %}
+<script>
+window.addEventListener('load', function () {
+  const markersData = JSON.parse(document.getElementById('map-markers-json').textContent || '[]');
+  const fallback = document.getElementById('map-fallback');
+  const mapEl = document.getElementById('relief-map');
+
+  if (typeof L === 'undefined') {
+    fallback.style.display = 'flex';
+    mapEl.style.display = 'none';
+    return;
+  }
+
+  const colorFor = (urg) => ({
+    Critical: '#dc2626',
+    High: '#ea580c',
+    Medium: '#d97706',
+    Low: '#0d9488',
+  }[urg] || '#0d9488');
+
+  const map = L.map('relief-map').setView([22.9, 78.9], 5);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 12,
+    attribution: '&copy; OpenStreetMap contributors',
+  }).on('tileerror', () => { fallback.style.display = 'flex'; }).addTo(map);
+
+  const layerGroup = L.layerGroup().addTo(map);
+
+  function renderMarkers(filter) {
+    layerGroup.clearLayers();
+    const bounds = [];
+    markersData.forEach((m) => {
+      if (filter === 'Critical' && m.critical_count === 0) return;
+      if (filter === 'High' && !['Critical', 'High'].includes(m.urgency_top)) return;
+
+      const radius = Math.max(11, Math.min(30, 10 + Math.sqrt(m.pending_units + m.available_units) * 1.4));
+      const color = colorFor(m.urgency_top);
+      const circle = L.circleMarker([m.lat, m.lon], {
+        radius,
+        color,
+        fillColor: color,
+        fillOpacity: 0.35,
+        weight: 2.5,
+      });
+      const popup = document.createElement('div');
+      popup.style.cssText = 'font-family:Inter,sans-serif;min-width:185px;';
+      const title = document.createElement('strong');
+      title.style.fontSize = '14px';
+      title.textContent = `${m.city}, ${m.state}`;
+      popup.appendChild(title);
+
+      const note = document.createElement('div');
+      note.style.cssText = 'font-size:11px;color:#64748b;margin-bottom:6px;';
+      note.textContent = 'Reference city centroid (demo location)';
+      popup.appendChild(note);
+
+      const details = document.createElement('div');
+      details.style.cssText = 'font-size:12px;line-height:1.55;';
+      [
+        ['Top Urgency', m.urgency_top],
+        ['Max WPI', `${m.max_wpi}/100`],
+        ['Available Supply', `${m.available_units} units`],
+        ['Pending Demand', `${m.pending_units} units`],
+        ['Delivered', `${m.delivered_units} units`],
+      ].forEach(([label, value]) => {
+        const row = document.createElement('div');
+        const b = document.createElement('b');
+        b.textContent = `${label}: `;
+        row.appendChild(b);
+        row.appendChild(document.createTextNode(String(value)));
+        details.appendChild(row);
+      });
+      popup.appendChild(details);
+      circle.bindPopup(popup);
+      circle.addTo(layerGroup);
+      bounds.push([m.lat, m.lon]);
+    });
+    if (bounds.length) map.fitBounds(bounds, { padding: [44, 44], maxZoom: 7 });
+  }
+
+  renderMarkers('');
+  document.getElementById('map-urgency-filter').addEventListener('change', (e) => renderMarkers(e.target.value));
+});
+</script>
+{% endblock %}

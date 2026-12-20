@@ -1,0 +1,374 @@
+{% extends 'base.html' %}
+{% block title %}WinterCare — Share Warmth. Change Lives.{% endblock %}
+{% block content %}
+<div class="container">
+  <!-- Hero Section -->
+  <section class="hero" aria-label="WinterCare Hero">
+    <svg class="hero-bg-img" viewBox="0 0 1200 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <radialGradient id="hg1" cx="85%" cy="18%" r="55%">
+          <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.35"/>
+          <stop offset="100%" stop-color="#0b1f33" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="hg2" cx="72%" cy="82%" r="45%">
+          <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.22"/>
+          <stop offset="100%" stop-color="#0b1f33" stop-opacity="0"/>
+        </radialGradient>
+        <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse">
+          <path d="M 48 0 L 0 0 0 48" fill="none" stroke="rgba(186,230,253,0.12)" stroke-width="1"/>
+        </pattern>
+      </defs>
+      <rect width="1200" height="600" fill="url(#grid)"/>
+      <rect width="1200" height="600" fill="url(#hg1)"/>
+      <rect width="1200" height="600" fill="url(#hg2)"/>
+      <g stroke="rgba(186,230,253,0.22)" stroke-width="1.5" fill="none">
+        <path d="M720 120 Q880 210 1060 160"/>
+        <path d="M680 340 Q860 280 1090 360"/>
+        <path d="M760 460 Q920 390 1120 260"/>
+        <path d="M720 120 L840 310 L1060 160"/>
+        <path d="M840 310 L960 440 L1090 360"/>
+      </g>
+      <g fill="#38bdf8" opacity="0.55">
+        <circle cx="720" cy="120" r="5"/>
+        <circle cx="1060" cy="160" r="6"/>
+        <circle cx="840" cy="310" r="7" fill="#14b8a6"/>
+        <circle cx="1090" cy="360" r="5"/>
+        <circle cx="960" cy="440" r="5" fill="#f59e0b"/>
+      </g>
+    </svg>
+    <div class="hero-overlay"></div>
+
+    <div class="hero-content">
+      <div class="hero-badge">
+        <i data-lucide="shield-check" class="icon-sm"></i>
+        WeMakeDevs × AWS Winter Hacks 2026
+      </div>
+      <h1>Share Warmth.<br><span>Change Lives.</span></h1>
+      <p class="hero-desc">
+        WinterCare connects donors, shelters, and volunteers through transparent inventory tracking, explainable weighted matching, and atomic AWS DynamoDB allocation—ensuring urgent winter essentials reach the shelters that need them most.
+      </p>
+      <div class="hero-actions">
+        <a href="{{ url_for('donate_form') }}" class="btn btn-amber btn-lg">
+          <i data-lucide="heart-handshake" class="icon"></i> Donate Now
+        </a>
+        <a href="{{ url_for('request_form') }}" class="btn btn-ghost-light btn-lg">
+          <i data-lucide="home" class="icon"></i> Request Assistance
+        </a>
+      </div>
+      <div class="hero-meta">
+        <span><i data-lucide="database" class="icon-sm"></i> DynamoDB Transactions</span>
+        <span><i data-lucide="scale" class="icon-sm"></i> Rule-Based Smart Matching</span>
+        <span><i data-lucide="cloud-snow" class="icon-sm"></i> Open-Meteo Weather Context</span>
+      </div>
+    </div>
+
+    <div class="hero-panel">
+      <div class="glass-card">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+          <span class="eyebrow eyebrow-light"><i data-lucide="activity" class="icon-sm"></i> Live Ledger Snapshot</span>
+          {% if stats.has_demo_data %}
+            <span class="badge badge-demo">Includes Demo Data</span>
+          {% endif %}
+        </div>
+        <p class="xs" style="color:rgba(255,255,255,0.72);margin:6px 0 0;">
+          Calculated dynamically from active LocalStack DynamoDB records. Tracks supply units, not verified individuals served.
+        </p>
+        <div class="hero-stat-grid">
+          <div class="hero-stat">
+            <div class="val">{{ stats.total_donated_units }}</div>
+            <div class="lbl">Units Donated</div>
+          </div>
+          <div class="hero-stat">
+            <div class="val">{{ stats.allocated_units }}</div>
+            <div class="lbl">Units Allocated</div>
+          </div>
+          <div class="hero-stat">
+            <div class="val">{{ stats.unfulfilled_demand }}</div>
+            <div class="lbl">Pending Demand</div>
+          </div>
+          <div class="hero-stat">
+            <div class="val">{{ stats.critical_requests }}</div>
+            <div class="lbl">Critical Requests</div>
+          </div>
+        </div>
+        <div style="margin-top:16px;">
+          <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px;color:var(--ice-200);">
+            <span>Overall Demand Fulfillment</span>
+            <strong>{{ stats.fulfillment_pct }}%</strong>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill amber" style="width: {{ stats.fulfillment_pct }}%"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Live Stats Bar -->
+  <section class="section-tight" aria-label="Application Metrics">
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-top"><span class="kpi-label">Donations</span><span class="kpi-icon"><i data-lucide="package" class="icon-sm"></i></span></div>
+        <div class="kpi-value">{{ stats.total_donations }}</div>
+        <div class="kpi-sub">{{ stats.available_inventory }} units currently available</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-top"><span class="kpi-label">Active Requests</span><span class="kpi-icon amber"><i data-lucide="clipboard-list" class="icon-sm"></i></span></div>
+        <div class="kpi-value">{{ stats.active_requests }}</div>
+        <div class="kpi-sub">{{ stats.high_requests }} high · {{ stats.critical_requests }} critical</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-top"><span class="kpi-label">Units Delivered</span><span class="kpi-icon"><i data-lucide="truck" class="icon-sm"></i></span></div>
+        <div class="kpi-value">{{ stats.delivered_units }}</div>
+        <div class="kpi-sub">{{ stats.in_transit_units }} currently in transit</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-top"><span class="kpi-label">Fulfillment Rate</span><span class="kpi-icon"><i data-lucide="trending-up" class="icon-sm"></i></span></div>
+        <div class="kpi-value">{{ stats.fulfillment_pct }}%</div>
+        <div class="kpi-sub">Allocated vs requested units</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- How It Works -->
+  <section class="section" id="how-it-works">
+    <div class="section-head">
+      <div>
+        <span class="eyebrow"><i data-lucide="route" class="icon-sm"></i> How WinterCare Works</span>
+        <h2>From pledge to shelter delivery in three steps</h2>
+        <p>Every transition is backed by conditional DynamoDB writes so no donated unit is ever promised twice.</p>
+      </div>
+      <a href="{{ url_for('demo_guide') }}" class="btn btn-secondary btn-sm">Open Judge Demo Guide <i data-lucide="arrow-right" class="icon-sm"></i></a>
+    </div>
+    <div class="grid-3">
+      <article class="card card-hover">
+        <div class="step-head">
+          <span class="step-num">01</span>
+          <div class="feature-icon"><i data-lucide="gift" class="icon-lg"></i></div>
+        </div>
+        <h3 style="margin:0 0 8px;">Register Supply &amp; Demand</h3>
+        <p class="muted small" style="margin:0;">Donors list winter essentials with condition, pickup preference, and tracking IDs. Shelters submit requests with beneficiary counts, deadlines, and urgency levels.</p>
+      </article>
+      <article class="card card-hover">
+        <div class="step-head">
+          <span class="step-num">02</span>
+          <div class="feature-icon"><i data-lucide="git-compare-arrows" class="icon-lg"></i></div>
+        </div>
+        <h3 style="margin:0 0 8px;">Prioritize &amp; Smart Match</h3>
+        <p class="muted small" style="margin:0;">The Winter Priority Index ranks urgent need while our weighted rule-based engine recommends explainable matches—confirmed atomically via DynamoDB transactions.</p>
+      </article>
+      <article class="card card-hover">
+        <div class="step-head">
+          <span class="step-num">03</span>
+          <div class="feature-icon"><i data-lucide="map-pin-check" class="icon-lg"></i></div>
+        </div>
+        <h3 style="margin:0 0 8px;">Coordinate &amp; Track Publicly</h3>
+        <p class="muted small" style="margin:0;">Volunteers claim delivery tasks with conditional locking, update status through delivery, and donors verify progress using a public tracking ID.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- Donation Categories -->
+  <section class="section">
+    <div class="section-head">
+      <div>
+        <span class="eyebrow"><i data-lucide="layers" class="icon-sm"></i> Essential Categories</span>
+        <h2>Winter relief supply categories</h2>
+        <p>Live available stock versus unfulfilled shelter demand for each category in the database.</p>
+      </div>
+      <a href="{{ url_for('donations_page') }}" class="btn btn-secondary btn-sm">View Full Inventory</a>
+    </div>
+    <div class="grid-3">
+      {% for cat in category_cards %}
+      <article class="card card-hover" style="display:flex;flex-direction:column;justify-content:space-between;gap:14px;">
+        <div>
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <div class="feature-icon" style="margin:0;"><i data-lucide="{{ cat.icon }}" class="icon-lg"></i></div>
+            {% if cat.needed > cat.available %}
+              <span class="badge badge-high">Shortage: {{ cat.needed - cat.available }}</span>
+            {% elif cat.available > 0 %}
+              <span class="badge badge-ok">Stock Available</span>
+            {% else %}
+              <span class="badge badge-info">Balanced</span>
+            {% endif %}
+          </div>
+          <h3 style="margin:14px 0 6px;">{{ cat.name }}</h3>
+          <p class="muted small" style="margin:0;">{{ cat.desc }}</p>
+        </div>
+        <div style="border-top:1px solid var(--border);padding-top:12px;display:flex;align-items:center;justify-content:space-between;font-size:12.5px;">
+          <span><strong>{{ cat.available }}</strong> avail · <strong>{{ cat.needed }}</strong> needed</span>
+          <a href="{{ url_for('donate_form', item=cat.name) }}" style="font-weight:700;">Donate →</a>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- Urgent Shelter Requirements -->
+  <section class="section">
+    <div class="section-head">
+      <div>
+        <span class="eyebrow"><i data-lucide="alert-triangle" class="icon-sm"></i> Priority Shelter Needs</span>
+        <h2>Urgent requirements loaded from DynamoDB</h2>
+        <p>Ranked by urgency tier and rule-based Winter Priority Index (WPI).</p>
+      </div>
+      <a href="{{ url_for('requests_page') }}" class="btn btn-primary btn-sm">Browse All Shelters</a>
+    </div>
+    {% if urgent_reqs %}
+      <div class="grid-3">
+        {% for r in urgent_reqs %}
+          <article class="card card-hover">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
+              <span class="badge badge-{{ r.urgency|lower }}">{{ r.urgency }}</span>
+              <span class="badge badge-{{ r.wpi.badge }}">WPI {{ r.wpi.score }}</span>
+            </div>
+            <h3 style="margin:0 0 4px;font-size:17px;">{{ r.name }}</h3>
+            <p class="muted xs" style="margin:0 0 12px;">
+              <i data-lucide="map-pin" class="icon-sm" style="vertical-align:-3px"></i> {{ r.location }}{% if r.area %}, {{ r.area }}{% endif %}
+              {% if r.is_demo %} · <span class="badge badge-demo" style="padding:1px 7px;font-size:10px;">Demo</span>{% endif %}
+            </p>
+            <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;">
+              <span><strong>{{ r.item }}</strong></span>
+              <span>{{ r.remaining }} / {{ r.quantity }} pending</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill {{ 'critical' if r.urgency == 'Critical' else ('high' if r.urgency == 'High' else '') }}" style="width: {{ r.fulfillment_pct }}%"></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;font-size:12px;" class="muted">
+              <span>{{ r.beneficiaries }} beneficiaries{% if r.beneficiaries_estimated %} (est.){% endif %}</span>
+              <a href="{{ url_for('matching_page') }}" style="font-weight:700;">Match →</a>
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="panel empty-state">
+        <div class="feature-icon"><i data-lucide="check-circle-2" class="icon-lg"></i></div>
+        <h3>No pending shelter requests</h3>
+        <p>Load the fictional demo dataset with <span class="mono">seed_demo.py</span> or submit a new shelter request to see priority matching in action.</p>
+        <a href="{{ url_for('request_form') }}" class="btn btn-primary btn-sm">Create Shelter Request</a>
+      </div>
+    {% endif %}
+  </section>
+
+  <!-- Regional Relief Coverage -->
+  <section class="section">
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <span class="eyebrow"><i data-lucide="map" class="icon-sm"></i> Relief Coverage</span>
+          <h2 style="margin-top:4px;">Active city supply &amp; demand summary</h2>
+        </div>
+        <a href="{{ url_for('map_page') }}" class="btn btn-secondary btn-sm"><i data-lucide="globe" class="icon-sm"></i> Open Interactive Map</a>
+      </div>
+      {% if city_summary %}
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>City</th>
+                <th>Shelters</th>
+                <th>Donated Units</th>
+                <th>Available</th>
+                <th>Pending Demand</th>
+                <th>Top Priority</th>
+                <th>Coverage</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for c in city_summary %}
+                {% set pct = ((c.requested_units - c.pending_units) / c.requested_units * 100)|round(0)|int if c.requested_units else 0 %}
+                <tr>
+                  <td><strong>{{ c.city }}</strong>{% if c.info %}<div class="xs soft">{{ c.info.state }}</div>{% endif %}</td>
+                  <td>{{ c.shelters }}</td>
+                  <td>{{ c.donated_units }}</td>
+                  <td>{{ c.available_units }}</td>
+                  <td><strong>{{ c.pending_units }}</strong></td>
+                  <td><span class="badge badge-{{ c.urgency_top|lower }}">{{ c.urgency_top }}</span></td>
+                  <td style="min-width:130px;">
+                    <div class="xs muted" style="margin-bottom:4px;">{{ pct }}% matched</div>
+                    <div class="progress-track"><div class="progress-fill" style="width: {{ pct }}%"></div></div>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="muted small" style="margin:0;">City coverage will populate automatically once donations or requests are recorded.</p>
+      {% endif %}
+    </div>
+  </section>
+
+  <!-- Features & AWS Technology -->
+  <section class="section">
+    <div class="grid-2">
+      <div class="panel">
+        <span class="eyebrow"><i data-lucide="sparkles" class="icon-sm"></i> Built for Accountability</span>
+        <h2 style="margin:6px 0 14px;">Key platform capabilities</h2>
+        <div style="display:grid;gap:14px;">
+          <div style="display:flex;gap:12px;">
+            <div class="kpi-icon"><i data-lucide="scale" class="icon-sm"></i></div>
+            <div><strong>Explainable Weighted Matching</strong><div class="small muted">Transparent 35/25/20/10/10 rule-based engine with human-readable match rationales—never black-box claims.</div></div>
+          </div>
+          <div style="display:flex;gap:12px;">
+            <div class="kpi-icon amber"><i data-lucide="thermometer-snowflake" class="icon-sm"></i></div>
+            <div><strong>Winter Priority Index (WPI)</strong><div class="small muted">0–100 composite shelter priority index enriched with cached Open-Meteo cold-weather forecasts when reachable.</div></div>
+          </div>
+          <div style="display:flex;gap:12px;">
+            <div class="kpi-icon"><i data-lucide="shield-check" class="icon-sm"></i></div>
+            <div><strong>Atomic Concurrency Safety</strong><div class="small muted">Conditional DynamoDB transactions block negative inventory, duplicate allocations, and double-claimed deliveries.</div></div>
+          </div>
+          <div style="display:flex;gap:12px;">
+            <div class="kpi-icon"><i data-lucide="file-spreadsheet" class="icon-sm"></i></div>
+            <div><strong>Open Tracking &amp; Reporting</strong><div class="small muted">Public ID lookup, printable non-official acknowledgments, and formula-sanitized CSV exports.</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <span class="eyebrow"><i data-lucide="cloud" class="icon-sm"></i> AWS Cloud Architecture</span>
+        <h2 style="margin:6px 0 14px;">Powered by DynamoDB via LocalStack</h2>
+        <p class="small muted" style="margin-top:0;">Designed to run locally with zero paid AWS billing using Boto3 and Docker Compose, following production-ready DynamoDB patterns.</p>
+        <div class="arch-flow" style="margin-bottom:16px;">
+          <div class="arch-node">
+            <i data-lucide="layout" class="icon-lg" style="margin:auto;color:var(--teal-600);"></i>
+            <strong>Flask + Jinja2</strong>
+            <span>CSRF, validation, REST APIs</span>
+          </div>
+          <div class="arch-node">
+            <i data-lucide="cpu" class="icon-lg" style="margin:auto;color:var(--amber-600);"></i>
+            <strong>Matching &amp; WPI</strong>
+            <span>Weighted scoring + Open-Meteo</span>
+          </div>
+          <div class="arch-node">
+            <i data-lucide="database" class="icon-lg" style="margin:auto;color:var(--ice-500);"></i>
+            <strong>LocalStack DynamoDB</strong>
+            <span>5 tables, conditional txns</span>
+          </div>
+        </div>
+        <a href="{{ url_for('aws_status') }}" class="btn btn-secondary btn-sm"><i data-lucide="activity" class="icon-sm"></i> Inspect Live AWS Status</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Sustainability & Responsibility -->
+  <section class="section">
+    <div class="panel" style="background:linear-gradient(120deg, var(--navy-900), #0f3f4a);color:#fff;border:0;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap;">
+        <div style="max-width:680px;">
+          <span class="eyebrow eyebrow-light"><i data-lucide="leaf" class="icon-sm"></i> Social Impact &amp; Sustainability</span>
+          <h2 style="margin:8px 0 8px;font-size:26px;">Extend garment lifespans while closing winter gaps</h2>
+          <p class="small" style="margin:0;color:rgba(255,255,255,0.82);">
+            By capturing item condition, enabling partial fulfillment, and coordinating hyper-local pickups, WinterCare helps communities reuse clean winter apparel responsibly and cut unnecessary transport waste. Every figure shown across this site comes strictly from recorded application data.
+          </p>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <a href="{{ url_for('donate_form') }}" class="btn btn-amber">Start a Donation</a>
+          <a href="{{ url_for('track_page') }}" class="btn btn-ghost-light">Track a Relief ID</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}

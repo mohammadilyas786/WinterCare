@@ -1,0 +1,145 @@
+{% extends 'base.html' %}
+{% block title %}Donate Winter Essentials — WinterCare{% endblock %}
+{% block content %}
+<div class="container-narrow">
+  <div class="page-header">
+    <div>
+      <span class="eyebrow"><i data-lucide="heart-handshake" class="icon-sm"></i> Donor Module</span>
+      <h1>Donate winter essentials</h1>
+      <p>Register blankets, jackets, sweaters, or kits in three quick steps. You'll receive a unique tracking ID and non-official acknowledgment.</p>
+    </div>
+    <a href="{{ url_for('donations_page') }}" class="btn btn-secondary btn-sm">View Donation History</a>
+  </div>
+
+  {% if error %}
+    <div class="alert alert-error" role="alert">
+      <i data-lucide="alert-circle" class="icon"></i>
+      <span>{{ error }}</span>
+    </div>
+  {% endif %}
+
+  <div class="stepper" role="tablist" aria-label="Donation steps">
+    <div class="step-tab active" role="tab"><span class="dot">1</span> Item &amp; Quantity</div>
+    <div class="step-tab" role="tab"><span class="dot">2</span> Location &amp; Logistics</div>
+    <div class="step-tab" role="tab"><span class="dot">3</span> Donor Details &amp; Review</div>
+  </div>
+
+  <div class="panel">
+    <form method="post" action="{{ url_for('donate_form') }}" data-wizard novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="submit_nonce" value="{{ submit_nonce }}">
+
+      <!-- Step 1 -->
+      <div class="wizard-pane active">
+        <h2 style="margin-top:0;">What are you donating?</h2>
+        <div class="form-grid">
+          <div class="field">
+            <label for="item">Donation Category *</label>
+            <select id="item" name="item" required>
+              {% for item in ITEMS %}
+                <option value="{{ item }}" {{ 'selected' if form_data.get('item') == item }}>{{ item }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="quantity">Quantity (units) *</label>
+            <input id="quantity" name="quantity" type="number" min="1" max="100000" required value="{{ form_data.get('quantity', '') }}" placeholder="e.g. 25">
+            <span class="hint">Enter number of individual items or bundled winter kits.</span>
+          </div>
+          <div class="field full">
+            <label>Item Condition *</label>
+            <div class="choice-grid">
+              {% for cond in conditions %}
+                <label class="choice-card">
+                  <input type="radio" name="condition" value="{{ cond }}" required {{ 'checked' if form_data.get('condition', conditions[0]) == cond }}>
+                  <span>{{ cond }}</span>
+                </label>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;margin-top:24px;">
+          <button type="button" class="btn btn-primary" data-next>Continue to Location <i data-lucide="arrow-right" class="icon-sm"></i></button>
+        </div>
+      </div>
+
+      <!-- Step 2 -->
+      <div class="wizard-pane">
+        <h2 style="margin-top:0;">Where &amp; when can supplies be collected?</h2>
+        <div class="form-grid">
+          <div class="field">
+            <label for="location">City *</label>
+            <input id="location" name="location" list="city-options" required maxlength="80" value="{{ form_data.get('location', '') }}" placeholder="e.g. Bengaluru">
+            <datalist id="city-options">
+              {% for city in SUPPORTED_CITIES %}
+                <option value="{{ city }}"></option>
+              {% endfor %}
+            </datalist>
+            <span class="hint">Used for location-compatible matching and weather context.</span>
+          </div>
+          <div class="field">
+            <label for="area">Area / Neighborhood</label>
+            <input id="area" name="area" maxlength="100" value="{{ form_data.get('area', '') }}" placeholder="e.g. Indiranagar">
+          </div>
+          <div class="field">
+            <label>Handover Preference *</label>
+            <div class="choice-grid">
+              {% for mode in pickup_modes %}
+                <label class="choice-card">
+                  <input type="radio" name="pickup_mode" value="{{ mode }}" required {{ 'checked' if form_data.get('pickup_mode', pickup_modes[0]) == mode }}>
+                  <span>{{ mode }}</span>
+                </label>
+              {% endfor %}
+            </div>
+          </div>
+          <div class="field">
+            <label for="availability_date">Availability Date</label>
+            <input id="availability_date" name="availability_date" type="date" value="{{ form_data.get('availability_date', '') }}">
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;margin-top:24px;">
+          <button type="button" class="btn btn-secondary" data-prev><i data-lucide="arrow-left" class="icon-sm"></i> Back</button>
+          <button type="button" class="btn btn-primary" data-next>Continue to Review <i data-lucide="arrow-right" class="icon-sm"></i></button>
+        </div>
+      </div>
+
+      <!-- Step 3 -->
+      <div class="wizard-pane">
+        <h2 style="margin-top:0;">Donor details &amp; review</h2>
+        <div class="form-grid">
+          <div class="field">
+            <label for="name">Donor Name / Group *</label>
+            <input id="name" name="name" required maxlength="100" value="{{ form_data.get('name', '') }}" placeholder="e.g. Community Warmth Drive (Demo)">
+          </div>
+          <div class="field">
+            <label for="contact">Contact Email or Phone (optional)</label>
+            <input id="contact" name="contact" maxlength="120" value="{{ form_data.get('contact', '') }}" placeholder="Stored masked for privacy">
+            <span class="hint">Never shown publicly on the tracking page.</span>
+          </div>
+          <div class="field full">
+            <label for="notes">Optional Notes</label>
+            <textarea id="notes" name="notes" maxlength="500" placeholder="Packaging details, sizes, or pickup timing notes...">{{ form_data.get('notes', '') }}</textarea>
+          </div>
+        </div>
+
+        <div class="card" style="background:var(--bg-subtle);margin-top:20px;box-shadow:none;">
+          <div class="xs muted" style="font-weight:800;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:10px;">Donation Summary</div>
+          <div class="grid-3 small">
+            <div><span class="soft">Category:</span><br><strong data-review="item">—</strong></div>
+            <div><span class="soft">Quantity:</span><br><strong data-review="quantity">—</strong></div>
+            <div><span class="soft">Condition:</span><br><strong data-review="condition">—</strong></div>
+            <div><span class="soft">City:</span><br><strong data-review="location">—</strong></div>
+            <div><span class="soft">Area:</span><br><strong data-review="area">—</strong></div>
+            <div><span class="soft">Mode:</span><br><strong data-review="pickup_mode">—</strong></div>
+          </div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;margin-top:24px;flex-wrap:wrap;gap:10px;">
+          <button type="button" class="btn btn-secondary" data-prev><i data-lucide="arrow-left" class="icon-sm"></i> Back</button>
+          <button type="submit" class="btn btn-amber btn-lg"><i data-lucide="check-circle-2" class="icon"></i> Confirm &amp; Register Donation</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

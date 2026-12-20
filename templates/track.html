@@ -1,0 +1,128 @@
+{% extends 'base.html' %}
+{% block title %}Track Relief Status — WinterCare{% endblock %}
+{% block content %}
+<div class="container-narrow">
+  <div class="page-header">
+    <div>
+      <span class="eyebrow"><i data-lucide="search" class="icon-sm"></i> Public Transparency</span>
+      <h1>Track a donation or delivery</h1>
+      <p>Enter a donation ID (<span class="mono">WC-DON-...</span>), request ID (<span class="mono">WC-REQ-...</span>), or delivery ID (<span class="mono">WC-DEL-...</span>). Only public-safe information is displayed.</p>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-bottom:22px;">
+    <form method="get" action="{{ url_for('track_page') }}" style="display:flex;gap:10px;flex-wrap:wrap;">
+      <input name="id" value="{{ query }}" placeholder="Enter tracking ID e.g. WC-DON-DEMOD100" aria-label="Tracking ID" style="flex:1;min-width:240px;">
+      <button type="submit" class="btn btn-primary"><i data-lucide="search" class="icon-sm"></i> Track</button>
+    </form>
+    {% if sample_ids %}
+      <div class="xs muted" style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <span>Try an active ID:</span>
+        {% for s in sample_ids %}
+          <a href="{{ url_for('track_page', tracking_id=s.id) }}" class="badge badge-info mono">{{ s.id }}</a>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </div>
+
+  {% if not_found %}
+    <div class="alert alert-warning">
+      <i data-lucide="search-x" class="icon"></i>
+      <div>No record matched <strong class="mono">{{ query }}</strong>. Check the tracking ID and try again.</div>
+    </div>
+  {% endif %}
+
+  {% if result %}
+    {% set rec = result.record %}
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+        <div>
+          <span class="badge badge-info" style="text-transform:uppercase;">{{ result.kind }} Record</span>
+          {% if rec.is_demo %}<span class="badge badge-demo">Demo Data</span>{% endif %}
+          <h2 class="mono" style="margin:8px 0 4px;">{{ rec.tracking_id }}</h2>
+          <p class="small muted" style="margin:0;">
+            {% if result.kind == 'donation' %}
+              {{ rec.quantity }} {{ rec.item }} · {{ rec.location }} · Current status: <strong>{{ rec.status }}</strong>
+            {% elif result.kind == 'delivery' %}
+              {{ rec.quantity }} {{ rec.item }} · {{ rec.donor_location }} → {{ rec.shelter_location }} · Status: <strong>{{ rec.status }}</strong>
+            {% else %}
+              {{ rec.name }} · {{ rec.quantity }} {{ rec.item }} · {{ rec.location }} · Status: <strong>{{ rec.status }}</strong>
+            {% endif %}
+          </p>
+        </div>
+        {% if result.kind == 'donation' %}
+          <a href="{{ url_for('acknowledgment', donation_id=rec.donation_id) }}" class="btn btn-secondary btn-sm"><i data-lucide="printer" class="icon-sm"></i> Acknowledgment</a>
+        {% endif %}
+      </div>
+
+      {% if result.kind == 'donation' %}
+        {% set steps = [
+          ('Donation registered', True),
+          ('Matched with shelter', rec.allocated > 0),
+          ('Allocation confirmed', rec.match_count > 0),
+          ('In transit', rec.in_transit > 0 or rec.delivered > 0),
+          ('Delivered', rec.delivered >= rec.quantity and rec.quantity > 0)
+        ] %}
+        <div class="timeline-horizontal">
+          {% for label, done in steps %}
+            <div class="t-step {{ 'done' if done else '' }}">
+              <div class="t-dot">{% if done %}✓{% else %}{{ loop.index }}{% endif %}</div>
+              <span>{{ label }}</span>
+            </div>
+          {% endfor %}
+        </div>
+        <div class="grid-4 small" style="margin-top:16px;">
+          <div><span class="soft">Total Pledged</span><br><strong>{{ rec.quantity }}</strong></div>
+          <div><span class="soft">Remaining</span><br><strong>{{ rec.remaining }}</strong></div>
+          <div><span class="soft">Allocated</span><br><strong>{{ rec.allocated }}</strong></div>
+          <div><span class="soft">Delivered</span><br><strong>{{ rec.delivered }}</strong></div>
+        </div>
+      {% elif result.kind == 'delivery' %}
+        {% set stages = ['Allocated', 'Assigned', 'Picked Up', 'In Transit', 'Delivered'] %}
+        <div class="timeline-horizontal">
+          {% for st in stages %}
+            <div class="t-step {{ 'done' if loop.index0 < rec.stage_index else ('current' if loop.index0 == rec.stage_index else '') }}">
+              <div class="t-dot">{% if loop.index0 < rec.stage_index %}✓{% else %}{{ loop.index }}{% endif %}</div>
+              <span>{{ st }}</span>
+            </div>
+          {% endfor %}
+        </div>
+        <h3 style="font-size:15px;margin:20px 0 10px;">Delivery Activity Timeline</h3>
+        <ul class="timeline-list">
+          {% for entry in rec.timeline %}
+            <li>
+              <div class="small"><strong>{{ entry.stage }}</strong> <span class="xs soft">· {{ entry.at|short_dt }}</span></div>
+              <div class="xs muted">{{ entry.note }}</div>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <div class="progress-track lg" style="margin:18px 0 8px;">
+          <div class="progress-fill" style="width: {{ rec.fulfillment_pct }}%"></div>
+        </div>
+        <div class="small muted">{{ rec.fulfilled }} of {{ rec.quantity }} units allocated ({{ rec.fulfillment_pct }}%) · {{ rec.remaining }} remaining.</div>
+      {% endif %}
+
+      {% if result.related_matches and result.kind != 'delivery' %}
+        <h3 style="font-size:15px;margin:24px 0 10px;border-top:1px solid var(--border);padding-top:16px;">Linked Allocations</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Delivery ID</th><th>Shelter</th><th>Item</th><th>Qty</th><th>Status</th></tr></thead>
+            <tbody>
+              {% for m in result.related_matches %}
+                <tr>
+                  <td><a class="mono xs" href="{{ url_for('track_page', tracking_id=m.tracking_id) }}">{{ m.tracking_id }}</a></td>
+                  <td>{{ m.shelter }} ({{ m.location }})</td>
+                  <td>{{ m.item }}</td>
+                  <td><strong>{{ m.quantity }}</strong></td>
+                  <td><span class="badge badge-{{ 'ok' if m.status == 'Delivered' else 'info' }}">{{ m.status }}</span></td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% endif %}
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

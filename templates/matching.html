@@ -1,0 +1,158 @@
+{% extends 'base.html' %}
+{% block title %}Explainable Smart Matching Engine — WinterCare{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="page-header">
+    <div>
+      <span class="eyebrow"><i data-lucide="git-compare-arrows" class="icon-sm"></i> Rule-Based Resource Allocation</span>
+      <h1>Smart matching console</h1>
+      <p>Deterministic weighted scoring (<strong>not machine learning</strong>): Urgency 35% · Location 25% · Quantity fit 20% · Waiting time 10% · Required-by proximity 10%. Every confirmation uses atomic DynamoDB transactions.</p>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+      {% if allow_nearby %}
+        <a href="{{ url_for('matching_page') }}" class="btn btn-secondary btn-sm"><i data-lucide="map-pin" class="icon-sm"></i> Same-City Only</a>
+      {% else %}
+        <a href="{{ url_for('matching_page', nearby='1') }}" class="btn btn-secondary btn-sm"><i data-lucide="radar" class="icon-sm"></i> Include Nearby Cities (&le;350 km)</a>
+      {% endif %}
+      <form action="{{ url_for('match_all_route') }}" method="post" style="display:inline;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="allow_nearby" value="{{ '1' if allow_nearby else '0' }}">
+        <input type="hidden" name="next" value="matching">
+        <button type="submit" class="btn btn-amber btn-sm" {{ 'disabled' if not recommendations }}><i data-lucide="zap" class="icon-sm"></i> Confirm All Recommended</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi-card"><span class="kpi-label">Available Supply</span><div class="kpi-value">{{ available_units }}</div><div class="kpi-sub">Units ready to allocate</div></div>
+    <div class="kpi-card"><span class="kpi-label">Pending Demand</span><div class="kpi-value">{{ pending_units }}</div><div class="kpi-sub">Unfulfilled shelter units</div></div>
+    <div class="kpi-card"><span class="kpi-label">Recommended Pairs</span><div class="kpi-value">{{ recommendations|length }}</div><div class="kpi-sub">{{ recommended_units }} units matchable now</div></div>
+    <div class="kpi-card"><span class="kpi-label">Completed Matches</span><div class="kpi-value">{{ matches|length }}</div><div class="kpi-sub">Recorded in WinterCareMatches</div></div>
+  </div>
+
+  <!-- Recommended Matches with Manual Approval -->
+  <div class="panel" style="margin-bottom:24px;">
+    <div class="panel-head">
+      <div>
+        <h2>Recommended matches (awaiting confirmation)</h2>
+        <span class="xs muted">Preview simulated in memory — DynamoDB is updated only when you approve. Supports partial fulfillment, multiple donors per shelter, and one donor serving multiple shelters.</span>
+      </div>
+    </div>
+
+    {% if recommendations %}
+      <form action="{{ url_for('matching_confirm') }}" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="allow_nearby" value="{{ '1' if allow_nearby else '0' }}">
+
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap;">
+          <label style="display:flex;align-items:center;gap:8px;font-weight:700;font-size:13.5px;cursor:pointer;">
+            <input type="checkbox" id="select-all-pairs" checked style="width:18px;height:18px;">
+            Select all {{ recommendations|length }} recommended pair(s)
+          </label>
+          <button type="submit" class="btn btn-primary btn-sm"><i data-lucide="shield-check" class="icon-sm"></i> Approve Selected Allocations</button>
+        </div>
+
+        <div style="display:grid;gap:14px;">
+          {% for rec in recommendations %}
+            <article class="card" style="padding:18px;box-shadow:none;background:var(--bg-subtle);">
+              <div style="display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap;">
+                <input type="checkbox" class="pair-checkbox" name="selected_pairs" value="{{ rec.pair_key }}" checked aria-label="Approve match {{ rec.donor }} to {{ rec.shelter }}" style="width:20px;height:20px;margin-top:4px;flex-shrink:0;">
+                <div style="flex:1;min-width:260px;">
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+                    <span class="badge badge-{{ rec.urgency|lower }}">{{ rec.urgency }}</span>
+                    <span class="badge badge-{{ rec.wpi_badge }}">WPI {{ rec.wpi_score }}</span>
+                    <span class="badge badge-ok">Rule-based Score: {{ rec.score }}/100</span>
+                    {% if rec.is_partial %}<span class="badge badge-medium">Partial Fulfillment</span>{% endif %}
+                    {% if rec.is_demo %}<span class="badge badge-demo">Demo Data</span>{% endif %}
+                  </div>
+                  <div style="font-size:16px;font-weight:700;margin-bottom:4px;">
+                    {{ rec.donor }} <span class="muted">({{ rec.donor_location }})</span>
+                    <i data-lucide="arrow-right" class="icon-sm" style="vertical-align:-3px;margin:0 4px;"></i>
+                    {{ rec.shelter }} <span class="muted">({{ rec.shelter_location }})</span>
+                  </div>
+                  <p class="small" style="margin:4px 0 12px;color:var(--text-muted);">{{ rec.explanation }}</p>
+
+                  <div class="match-breakdown-grid">
+                    {% for b in rec.breakdown %}
+                      <div style="background:var(--bg-elev);border:1px solid var(--border);border-radius:8px;padding:8px 10px;">
+                        <div class="xs muted" style="display:flex;justify-content:space-between;">
+                          <span>{{ b.factor }}</span><strong>{{ b.weighted }}/{{ b.max_weighted }}</strong>
+                        </div>
+                        <div class="progress-track" style="margin-top:5px;height:6px;">
+                          <div class="progress-fill" style="width: {{ (b.weighted / b.max_weighted * 100)|round(0)|int }}%"></div>
+                        </div>
+                      </div>
+                    {% endfor %}
+                  </div>
+                </div>
+                <div style="text-align:right;min-width:120px;">
+                  <div class="xs soft" style="text-transform:uppercase;font-weight:700;">Allocate Qty</div>
+                  <div class="match-qty">{{ rec.suggested_qty }}</div>
+                  <div class="xs muted">{{ rec.item }}</div>
+                  <div class="xs soft" style="margin-top:4px;">{{ rec.donor_utilization_pct }}% of batch</div>
+                </div>
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+      </form>
+    {% else %}
+      <div class="empty-state">
+        <div class="feature-icon"><i data-lucide="check-circle-2" class="icon-lg"></i></div>
+        <h3>No new compatible matches available</h3>
+        <p>All compatible same-city supply and demand pairs are currently allocated—running matching again creates zero duplicate allocations. Try adding inventory, creating a request, or enabling nearby-city matching.</p>
+        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+          <a href="{{ url_for('donate_form') }}" class="btn btn-amber btn-sm">Add Donation</a>
+          <a href="{{ url_for('matching_page', nearby='1') }}" class="btn btn-secondary btn-sm">Check Nearby Cities</a>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+
+  <!-- Allocation History -->
+  <div class="panel">
+    <div class="panel-head">
+      <h2>Allocation history</h2>
+      <a href="{{ url_for('report', type='allocations') }}" class="btn btn-secondary btn-sm"><i data-lucide="download" class="icon-sm"></i> Export Allocations CSV</a>
+    </div>
+    {% if matches %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Delivery ID</th>
+              <th>Donor → Shelter</th>
+              <th>Item</th>
+              <th>Qty</th>
+              <th>Score / WPI</th>
+              <th>Status</th>
+              <th>Created</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for m in matches %}
+              <tr>
+                <td><a class="mono xs" href="{{ url_for('track_page', tracking_id=m.tracking_id) }}">{{ m.tracking_id }}</a></td>
+                <td>
+                  <strong>{{ m.donor }}</strong> → <strong>{{ m.shelter }}</strong>
+                  <div class="xs soft">{{ m.donor_location }} → {{ m.shelter_location }}</div>
+                </td>
+                <td>{{ m.item }}</td>
+                <td><strong>{{ m.quantity }}</strong></td>
+                <td>
+                  <span class="xs">Score {{ m.score }}</span>
+                  {% if m.wpi_score %}<div class="xs soft">WPI {{ m.wpi_score }}</div>{% endif %}
+                </td>
+                <td><span class="badge badge-{{ 'ok' if m.status == 'Delivered' else ('high' if m.status in ('Picked Up', 'In Transit') else 'info') }}">{{ m.status }}</span></td>
+                <td class="xs soft">{{ m.created|short_dt }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="muted small" style="margin:0;">No confirmed allocations yet. Approve a recommended match above to execute an atomic DynamoDB transaction.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

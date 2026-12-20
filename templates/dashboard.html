@@ -1,0 +1,357 @@
+{% extends 'base.html' %}
+{% block title %}Operations Analytics Dashboard — WinterCare{% endblock %}
+{% block head_extra %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+{% endblock %}
+{% block content %}
+<div class="dash-shell">
+  <!-- Sidebar -->
+  <aside class="sidebar" aria-label="Dashboard navigation">
+    <div class="sidebar-label">Operations</div>
+    <a href="{{ url_for('dashboard') }}" class="active"><i data-lucide="layout-dashboard" class="icon-sm"></i> Overview</a>
+    <a href="{{ url_for('donations_page') }}"><i data-lucide="package" class="icon-sm"></i> Donations</a>
+    <a href="{{ url_for('requests_page') }}"><i data-lucide="home" class="icon-sm"></i> Shelter Requests</a>
+    <a href="{{ url_for('matching_page') }}"><i data-lucide="git-compare-arrows" class="icon-sm"></i> Smart Matching</a>
+    <a href="{{ url_for('wpi_page') }}"><i data-lucide="thermometer-snowflake" class="icon-sm"></i> WPI &amp; Weather</a>
+    <div class="sidebar-label">Coordination</div>
+    <a href="{{ url_for('deliveries_page') }}"><i data-lucide="truck" class="icon-sm"></i> Deliveries</a>
+    <a href="{{ url_for('volunteers_page') }}"><i data-lucide="users" class="icon-sm"></i> Volunteers ({{ volunteers_count }})</a>
+    <a href="{{ url_for('map_page') }}"><i data-lucide="map" class="icon-sm"></i> Relief Map</a>
+    <a href="{{ url_for('track_page') }}"><i data-lucide="search" class="icon-sm"></i> Public Tracker</a>
+    <div class="sidebar-label">System</div>
+    <a href="{{ url_for('aws_status') }}"><i data-lucide="database" class="icon-sm"></i> AWS Status</a>
+    <a href="{{ url_for('demo_guide') }}"><i data-lucide="book-open" class="icon-sm"></i> Demo Guide</a>
+
+    <div class="sidebar-card">
+      <strong>{{ recommendations_count }} match(es) ready</strong>
+      <span style="color:rgba(255,255,255,0.72);">Atomic DynamoDB allocation available.</span>
+      <a href="{{ url_for('matching_page') }}">Review &amp; approve →</a>
+    </div>
+  </aside>
+
+  <!-- Main Workspace -->
+  <div class="dash-main">
+    <div class="page-header">
+      <div>
+        <span class="eyebrow"><i data-lucide="activity" class="icon-sm"></i> Live Operations Center</span>
+        <h1>Relief analytics dashboard</h1>
+        <p>All KPIs and charts are computed dynamically from LocalStack DynamoDB records.{% if kpis.has_demo_data %} <span class="badge badge-demo">Includes Demo Data</span>{% endif %}</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;" class="no-print">
+        <button type="button" onclick="window.print()" class="btn btn-secondary btn-sm"><i data-lucide="printer" class="icon-sm"></i> Print Report</button>
+        <a href="{{ url_for('report', type='allocations', city=filters.city, category=filters.category, date_from=filters.date_from, date_to=filters.date_to) }}" class="btn btn-secondary btn-sm"><i data-lucide="download" class="icon-sm"></i> Export CSV</a>
+        <form action="{{ url_for('match_all_route') }}" method="post" style="display:inline;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="next" value="dashboard">
+          <button type="submit" class="btn btn-amber btn-sm"><i data-lucide="zap" class="icon-sm"></i> Run Smart Matching</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Filters -->
+    <form class="filter-bar no-print" method="get" action="{{ url_for('dashboard') }}">
+      <div class="field">
+        <label for="f-city">City</label>
+        <select id="f-city" name="city">
+          <option value="">All cities</option>
+          {% for c in cities %}<option {{ 'selected' if filters.city == c }}>{{ c }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="f-cat">Category</label>
+        <select id="f-cat" name="category">
+          <option value="">All categories</option>
+          {% for item in ITEMS %}<option {{ 'selected' if filters.category == item }}>{{ item }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="f-from">From Date</label>
+        <input id="f-from" type="date" name="date_from" value="{{ filters.date_from }}">
+      </div>
+      <div class="field">
+        <label for="f-to">To Date</label>
+        <input id="f-to" type="date" name="date_to" value="{{ filters.date_to }}">
+      </div>
+      <button type="submit" class="btn btn-primary btn-sm">Apply</button>
+      <a href="{{ url_for('dashboard') }}" class="btn btn-secondary btn-sm">Clear</a>
+    </form>
+
+    <!-- 9 KPI Cards (balanced 3x3 grid) -->
+    <div class="kpi-grid-3x3">
+      <div class="kpi-card"><div class="kpi-top"><span class="kpi-label">Total Donations</span><span class="kpi-icon"><i data-lucide="gift" class="icon-sm"></i></span></div><div class="kpi-value">{{ kpis.total_donations }}</div><div class="kpi-sub">Registered batches</div></div>
+      <div class="kpi-card"><div class="kpi-top"><span class="kpi-label">Donated Units</span><span class="kpi-icon"><i data-lucide="package" class="icon-sm"></i></span></div><div class="kpi-value">{{ kpis.total_donated_units }}</div><div class="kpi-sub">Cumulative pledged</div></div>
+      <div class="kpi-card"><div class="kpi-top"><span class="kpi-label">Available Inv.</span><span class="kpi-icon"><i data-lucide="boxes" class="icon-sm"></i></span></div><div class="kpi-value">{{ kpis.available_inventory }}</div><div class="kpi-sub">Unallocated stock</div></div>
+      <div class="kpi-card"><div class="kpi-top"><span class="kpi-label">Active Requests</span><span class="kpi-icon amber"><i data-lucide="clipboard-list" class="icon-sm"></i></span></div><div class="kpi-value">{{ kpis.active_requests }}</div><div class="kpi-sub">Partially or unmet</div></div>
+      <div class="kpi-card"><div class="kpi-top"><span class="kpi-label">Allocated Units</span><span class="kpi-icon"><i data-lucide="git-merge" class="icon-sm"></i></span></div><div class="kpi-value">{{ kpis.allocated_units }}</div><div class="kpi-sub">Atomic txns recorded</div></div>
+      <div class="kpi-card"><div class="kpi-top"><span class="kpi-label">Delivered Units</span><span class="kpi-icon"><i data-lucide="check-circle-2" class="icon-sm"></i></span></div><div class="kpi-value">{{ kpis.delivered_units }}</div><div class="kpi-sub">{{ kpis.delivery_pct }}% of allocated</div></div>
+      <div class="kpi-card"><div class="kpi-top"><span class="kpi-label">Unfulfilled Demand</span><span class="kpi-icon amber"><i data-lucide="alert-circle" class="icon-sm"></i></span></div><div class="kpi-value">{{ kpis.unfulfilled_demand }}</div><div class="kpi-sub">Units still needed</div></div>
+      <div class="kpi-card"><div class="kpi-top"><span class="kpi-label">Critical Requests</span><span class="kpi-icon crit"><i data-lucide="alert-triangle" class="icon-sm"></i></span></div><div class="kpi-value">{{ kpis.critical_requests }}</div><div class="kpi-sub">{{ kpis.high_requests }} high urgency</div></div>
+      <div class="kpi-card"><div class="kpi-top"><span class="kpi-label">Fulfillment %</span><span class="kpi-icon"><i data-lucide="trending-up" class="icon-sm"></i></span></div><div class="kpi-value">{{ kpis.fulfillment_pct }}%</div><div class="kpi-sub">Allocated / requested</div></div>
+    </div>
+
+    <!-- Critical Alerts & Next Actions -->
+    {% if alerts or actions %}
+      <div class="grid-2" style="margin-bottom:20px;">
+        <div class="panel">
+          <h3 style="margin:0 0 12px;font-size:15px;">Critical Alerts</h3>
+          {% for a in alerts %}
+            <a href="{{ a.href }}" class="alert alert-{{ a.level }}" style="text-decoration:none;margin-bottom:10px;">
+              <i data-lucide="{{ a.icon }}" class="icon"></i>
+              <div><strong>{{ a.title }}</strong><div class="xs">{{ a.detail }}</div></div>
+            </a>
+          {% else %}
+            <p class="small muted" style="margin:0;">No critical alerts under current filters.</p>
+          {% endfor %}
+        </div>
+        <div class="panel">
+          <h3 style="margin:0 0 12px;font-size:15px;">Recommended Next Actions</h3>
+          {% for act in actions %}
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--border);">
+              <div style="display:flex;gap:10px;align-items:flex-start;">
+                <div class="kpi-icon" style="flex-shrink:0;"><i data-lucide="{{ act.icon }}" class="icon-sm"></i></div>
+                <div><strong class="small">{{ act.title }}</strong><div class="xs muted">{{ act.detail }}</div></div>
+              </div>
+              <a href="{{ act.href }}" class="btn btn-secondary btn-sm">{{ act.cta }}</a>
+            </div>
+          {% else %}
+            <p class="small muted" style="margin:0;">Operations are balanced. Monitor live deliveries as they progress.</p>
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
+
+    <!-- Charts Grid (7 Chart.js visualizations) -->
+    <div class="grid-2" style="margin-bottom:18px;">
+      <div class="panel">
+        <div class="panel-head"><h3>Donation &amp; Demand Trends</h3><span class="xs soft">By date</span></div>
+        <div class="chart-box"><canvas id="chart-trends"></canvas></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>Supply vs Demand by Category</h3><span class="xs soft">Units</span></div>
+        <div class="chart-box"><canvas id="chart-supply-demand"></canvas></div>
+      </div>
+    </div>
+
+    <div class="grid-3" style="margin-bottom:18px;">
+      <div class="panel">
+        <div class="panel-head"><h3>Category Distribution</h3><span class="xs soft">Donated units</span></div>
+        <div class="chart-box sm"><canvas id="chart-cat-donut"></canvas></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>Urgency Distribution</h3><span class="xs soft">Request count</span></div>
+        <div class="chart-box sm"><canvas id="chart-urgency"></canvas></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>Allocation &amp; Delivery Stages</h3><span class="xs soft">Units</span></div>
+        <div class="chart-box sm"><canvas id="chart-stages"></canvas></div>
+      </div>
+    </div>
+
+    <div class="grid-2" style="margin-bottom:22px;">
+      <div class="panel">
+        <div class="panel-head"><h3>Location-wise Relief Distribution</h3><span class="xs soft">Supply vs Demand</span></div>
+        <div class="chart-box"><canvas id="chart-locations"></canvas></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>City Fulfillment Rates</h3><span class="xs soft">% allocated</span></div>
+        <div class="chart-box"><canvas id="chart-fulfillment"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Recent Allocations & Activity Timeline -->
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-head">
+          <h3>Recent allocations</h3>
+          <a href="{{ url_for('deliveries_page') }}" class="btn btn-secondary btn-sm">Manage Deliveries</a>
+        </div>
+        {% if matches %}
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Donor → Shelter</th><th>Item</th><th>Qty</th><th>Status</th></tr></thead>
+              <tbody>
+                {% for m in matches %}
+                  <tr>
+                    <td>
+                      <strong class="small">{{ m.donor }}</strong> → <strong class="small">{{ m.shelter }}</strong>
+                      <div class="xs soft">{{ m.location }} · {{ m.tracking_id }}</div>
+                    </td>
+                    <td class="small">{{ m.item }}</td>
+                    <td><strong>{{ m.quantity }}</strong></td>
+                    <td>
+                      <span class="badge badge-{{ 'ok' if m.status == 'Delivered' else ('high' if m.status in ('Picked Up', 'In Transit') else 'info') }}">{{ m.status }}</span>
+                      {% if m.status != 'Delivered' %}
+                        <form action="{{ url_for('deliver', match_id=m.match_id) }}" method="post" style="display:inline;margin-left:4px;">
+                          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                          <button type="submit" class="btn btn-secondary btn-sm" style="padding:4px 8px;font-size:11px;">Deliver</button>
+                        </form>
+                      {% endif %}
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="small muted" style="margin:0;">No allocations yet. Click <strong>Run Smart Matching</strong> or review recommendations.</p>
+        {% endif %}
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h3>Recent activity timeline</h3>
+          <span class="xs soft">WinterCareEvents</span>
+        </div>
+        {% if events %}
+          <ul class="timeline-list">
+            {% for ev in events %}
+              <li>
+                <div class="small"><strong>{{ ev.title }}</strong> <span class="xs soft">· {{ ev.created|short_dt }}</span></div>
+                <div class="xs muted">{{ ev.detail }}</div>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="small muted" style="margin:0;">Operational events will appear here as donations, matches, and deliveries occur.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<script id="chart-data-json" type="application/json">{{ charts|tojson }}</script>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const payload = JSON.parse(document.getElementById('chart-data-json').textContent || '{}');
+  let chartInstances = [];
+
+  function palette() {
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    return {
+      text: dark ? '#a6bdd0' : '#4b657a',
+      grid: dark ? 'rgba(166,189,208,0.12)' : 'rgba(15,37,55,0.08)',
+      navy: dark ? '#38bdf8' : '#0b1f33',
+      teal: '#0d9488',
+      tealSoft: 'rgba(13,148,136,0.2)',
+      ice: '#38bdf8',
+      amber: '#f59e0b',
+      orange: '#ea580c',
+      red: '#dc2626',
+    };
+  }
+
+  function renderCharts() {
+    if (typeof Chart === 'undefined') {
+      document.querySelectorAll('.chart-box').forEach((box) => {
+        if (!box.querySelector('.chart-offline-note')) {
+          const note = document.createElement('p');
+          note.className = 'chart-offline-note xs muted';
+          note.style.cssText = 'text-align:center;padding-top:80px;margin:0;';
+          note.textContent = 'Interactive charts unavailable offline. Numeric KPIs and CSV export remain fully functional.';
+          box.innerHTML = '';
+          box.appendChild(note);
+        }
+      });
+      return;
+    }
+    chartInstances.forEach(c => c.destroy());
+    chartInstances = [];
+    const p = palette();
+    const baseOpts = {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: p.text, boxWidth: 12, font: { family: 'Inter, sans-serif', size: 11 } } } },
+      scales: {
+        x: { ticks: { color: p.text, font: { size: 11 } }, grid: { color: p.grid } },
+        y: { beginAtZero: true, ticks: { color: p.text, font: { size: 11 } }, grid: { color: p.grid } },
+      },
+    };
+
+    const t = payload.trends || { labels: [], donated: [], requested: [], allocated: [] };
+    chartInstances.push(new Chart(document.getElementById('chart-trends'), {
+      type: 'line',
+      data: {
+        labels: t.labels.length ? t.labels : ['No data'],
+        datasets: [
+          { label: 'Donated', data: t.donated.length ? t.donated : [0], borderColor: p.teal, backgroundColor: p.tealSoft, fill: true, tension: 0.35 },
+          { label: 'Requested', data: t.requested.length ? t.requested : [0], borderColor: p.amber, tension: 0.35 },
+          { label: 'Allocated', data: t.allocated.length ? t.allocated : [0], borderColor: p.ice, tension: 0.35 },
+        ],
+      },
+      options: baseOpts,
+    }));
+
+    const c = payload.categories || { labels: [], supply: [], demand: [], allocated: [] };
+    chartInstances.push(new Chart(document.getElementById('chart-supply-demand'), {
+      type: 'bar',
+      data: {
+        labels: c.labels,
+        datasets: [
+          { label: 'Supply', data: c.supply, backgroundColor: p.teal, borderRadius: 6 },
+          { label: 'Demand', data: c.demand, backgroundColor: p.amber, borderRadius: 6 },
+          { label: 'Allocated', data: c.allocated, backgroundColor: p.ice, borderRadius: 6 },
+        ],
+      },
+      options: baseOpts,
+    }));
+
+    chartInstances.push(new Chart(document.getElementById('chart-cat-donut'), {
+      type: 'doughnut',
+      data: {
+        labels: c.labels,
+        datasets: [{ data: c.supply, backgroundColor: [p.teal, p.ice, p.amber, p.navy, p.orange, '#6366f1'], borderWidth: 0 }],
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: p.text, boxWidth: 10, font: { size: 10.5 } } } } },
+    }));
+
+    const u = payload.urgency || { labels: [], counts: [] };
+    chartInstances.push(new Chart(document.getElementById('chart-urgency'), {
+      type: 'polarArea',
+      data: {
+        labels: u.labels,
+        datasets: [{ data: u.counts, backgroundColor: ['rgba(220,38,38,0.75)', 'rgba(234,88,12,0.75)', 'rgba(245,158,11,0.75)', 'rgba(13,148,136,0.75)'], borderWidth: 0 }],
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: p.text, boxWidth: 10, font: { size: 10.5 } } } }, scales: { r: { ticks: { display: false }, grid: { color: p.grid } } } },
+    }));
+
+    const s = payload.stages || { labels: [], units: [] };
+    chartInstances.push(new Chart(document.getElementById('chart-stages'), {
+      type: 'bar',
+      data: {
+        labels: s.labels,
+        datasets: [{ label: 'Units', data: s.units, backgroundColor: [p.navy, p.ice, p.amber, p.orange, p.teal], borderRadius: 6 }],
+      },
+      options: { ...baseOpts, plugins: { legend: { display: false } } },
+    }));
+
+    const l = payload.locations || { labels: [], supply: [], demand: [], fulfillment_pct: [] };
+    chartInstances.push(new Chart(document.getElementById('chart-locations'), {
+      type: 'bar',
+      data: {
+        labels: l.labels.length ? l.labels : ['No data'],
+        datasets: [
+          { label: 'Supply', data: l.supply.length ? l.supply : [0], backgroundColor: p.teal, borderRadius: 6 },
+          { label: 'Demand', data: l.demand.length ? l.demand : [0], backgroundColor: p.amber, borderRadius: 6 },
+        ],
+      },
+      options: baseOpts,
+    }));
+
+    chartInstances.push(new Chart(document.getElementById('chart-fulfillment'), {
+      type: 'bar',
+      data: {
+        labels: l.labels.length ? l.labels : ['No data'],
+        datasets: [{ label: 'Fulfillment %', data: l.fulfillment_pct.length ? l.fulfillment_pct : [0], backgroundColor: p.ice, borderRadius: 6 }],
+      },
+      options: { ...baseOpts, indexAxis: 'y', scales: { x: { max: 100, beginAtZero: true, ticks: { color: p.text }, grid: { color: p.grid } }, y: { ticks: { color: p.text }, grid: { display: false } } } },
+    }));
+  }
+
+  window.addEventListener('load', renderCharts);
+  window.addEventListener('wintercare:theme-changed', renderCharts);
+})();
+</script>
+{% endblock %}

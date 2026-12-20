@@ -1,0 +1,90 @@
+{% extends 'base.html' %}
+{% block title %}Request Winter Assistance — WinterCare{% endblock %}
+{% block content %}
+<div class="container-narrow">
+  <div class="page-header">
+    <div>
+      <span class="eyebrow"><i data-lucide="home" class="icon-sm"></i> Shelter Module</span>
+      <h1>Request winter relief supplies</h1>
+      <p>Submit shelter demand with beneficiary counts, urgency, and deadlines. WinterCare automatically calculates your Winter Priority Index (WPI).</p>
+    </div>
+    <a href="{{ url_for('requests_page') }}" class="btn btn-secondary btn-sm">View All Requests</a>
+  </div>
+
+  {% if error %}
+    <div class="alert alert-error" role="alert">
+      <i data-lucide="alert-circle" class="icon"></i>
+      <span>{{ error }}</span>
+    </div>
+  {% endif %}
+
+  <div class="panel">
+    <form method="post" action="{{ url_for('request_form') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="submit_nonce" value="{{ submit_nonce }}">
+
+      <div class="form-grid">
+        <div class="field">
+          <label for="name">Shelter Name *</label>
+          <input id="name" name="name" required maxlength="100" value="{{ form_data.get('name', '') }}" placeholder="e.g. Hope Night Shelter (Demo)">
+        </div>
+        <div class="field">
+          <label for="location">City *</label>
+          <input id="location" name="location" list="city-options" required maxlength="80" value="{{ form_data.get('location', '') }}" placeholder="e.g. Delhi">
+          <datalist id="city-options">
+            {% for city in SUPPORTED_CITIES %}
+              <option value="{{ city }}"></option>
+            {% endfor %}
+          </datalist>
+        </div>
+        <div class="field">
+          <label for="area">Area / Zone</label>
+          <input id="area" name="area" maxlength="100" value="{{ form_data.get('area', '') }}" placeholder="e.g. Kashmiri Gate">
+        </div>
+        <div class="field">
+          <label for="item">Required Item Category *</label>
+          <select id="item" name="item" required>
+            {% for item in ITEMS %}
+              <option value="{{ item }}" {{ 'selected' if form_data.get('item') == item }}>{{ item }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="quantity">Required Quantity (units) *</label>
+          <input id="quantity" name="quantity" type="number" min="1" max="100000" required value="{{ form_data.get('quantity', '') }}" placeholder="e.g. 40">
+        </div>
+        <div class="field">
+          <label for="beneficiaries">Number of Beneficiaries *</label>
+          <input id="beneficiaries" name="beneficiaries" type="number" min="1" max="100000" required value="{{ form_data.get('beneficiaries', '') }}" placeholder="e.g. 60">
+          <span class="hint">Used directly in the Winter Priority Index score.</span>
+        </div>
+        <div class="field full">
+          <label>Urgency Level *</label>
+          <div class="choice-grid">
+            {% for u in URGENCY_LEVELS %}
+              <label class="choice-card">
+                <input type="radio" name="urgency" value="{{ u }}" required {{ 'checked' if form_data.get('urgency', 'High') == u }}>
+                <span>{{ u }}</span>
+              </label>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="field">
+          <label for="required_by">Required-By Date</label>
+          <input id="required_by" name="required_by" type="date" value="{{ form_data.get('required_by', '') }}">
+          <span class="hint">Closer deadlines receive higher allocation weight.</span>
+        </div>
+        <div class="field full">
+          <label for="notes">Request Description / Special Needs</label>
+          <textarea id="notes" name="notes" maxlength="500" placeholder="Describe shelter conditions, age groups, or delivery instructions...">{{ form_data.get('notes', '') }}</textarea>
+        </div>
+      </div>
+
+      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:24px;flex-wrap:wrap;">
+        <a href="{{ url_for('requests_page') }}" class="btn btn-secondary">Cancel</a>
+        <button type="submit" class="btn btn-primary btn-lg"><i data-lucide="send" class="icon-sm"></i> Submit Shelter Request</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

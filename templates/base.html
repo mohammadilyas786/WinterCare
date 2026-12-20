@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}WinterCare — Intelligent Winter Relief &amp; Donation Platform{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230d9488'/%3E%3Cpath d='M32 14v36M16 23l32 18M48 23L16 41' stroke='%2306131f' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
+  <meta name="description" content="WinterCare connects donors, shelters, and volunteers with explainable weighted resource matching, the Winter Priority Index, and AWS DynamoDB transactions.">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('wintercare-theme') || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', t);
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  {% block head_extra %}{% endblock %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="{{ url_for('home') }}">
+        <span class="brand-mark" aria-hidden="true"><i data-lucide="snowflake" class="icon"></i></span>
+        <span>WinterCare<span class="brand-sub">Share Warmth. Change Lives.</span></span>
+      </a>
+
+      <nav class="nav-links" id="primary-nav" aria-label="Main navigation">
+        <a href="{{ url_for('home') }}" class="{{ 'active' if current_path == '/' }}">Home</a>
+        <a href="{{ url_for('donate_form') }}" class="{{ 'active' if current_path.startswith('/donat') }}">Donate</a>
+        <a href="{{ url_for('requests_page') }}" class="{{ 'active' if current_path.startswith('/request') }}">Shelters</a>
+        <a href="{{ url_for('matching_page') }}" class="{{ 'active' if current_path.startswith('/matching') }}">Smart Match</a>
+        <a href="{{ url_for('wpi_page') }}" class="{{ 'active' if current_path == '/wpi' }}">WPI &amp; Weather</a>
+        <a href="{{ url_for('dashboard') }}" class="{{ 'active' if current_path == '/dashboard' }}">Dashboard</a>
+        <a href="{{ url_for('deliveries_page') }}" class="{{ 'active' if current_path.startswith('/deliver') or current_path.startswith('/volunteer') }}">Deliveries</a>
+        <a href="{{ url_for('map_page') }}" class="{{ 'active' if current_path == '/map' }}">Map</a>
+        <a href="{{ url_for('track_page') }}" class="{{ 'active' if current_path.startswith('/track') }}">Track</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button id="theme-toggle" class="icon-btn" type="button" aria-label="Toggle dark or light theme">
+          <i data-lucide="moon" class="icon"></i>
+        </button>
+        <button id="mobile-menu-btn" class="icon-btn mobile-toggle" type="button" aria-expanded="false" aria-controls="primary-nav" aria-label="Open menu">
+          <i data-lucide="menu" class="icon"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="demo-ribbon no-print">
+    <div class="demo-ribbon-inner">
+      <span><i data-lucide="info" class="icon-sm" style="vertical-align:-3px"></i> <strong>Prototype Environment:</strong> AWS DynamoDB emulated locally via LocalStack. Records marked <span class="badge badge-demo">Demo Data</span> are fictional.</span>
+      <div style="display:flex;gap:14px;align-items:center;">
+        <a href="{{ url_for('demo_guide') }}">Judge Demo Guide</a>
+        <a href="{{ url_for('aws_status') }}">AWS Integration</a>
+      </div>
+    </div>
+  </div>
+
+  <main id="main-content">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="container" style="padding-bottom:0;padding-top:18px;">
+          {% for category, message in messages %}
+            {% set cls = 'alert-success' if category == 'success' else ('alert-warning' if category == 'warning' else ('alert-error' if category == 'error' else 'alert-info')) %}
+            <div class="alert {{ cls }}" role="status" data-toast-msg="{{ message }}" data-toast-kind="{{ category }}">
+              <i data-lucide="{{ 'check-circle-2' if category == 'success' else ('alert-triangle' if category in ('warning', 'error') else 'info') }}" class="icon"></i>
+              <span>{{ message }}</span>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer no-print">
+    <div class="footer-inner">
+      <div>
+        <div class="brand" style="margin-bottom:10px;">
+          <span class="brand-mark" aria-hidden="true"><i data-lucide="snowflake" class="icon"></i></span>
+          <span>WinterCare</span>
+        </div>
+        <p class="small" style="max-width:340px;margin:0;color:rgba(255,255,255,0.7);">
+          Intelligent winter relief and donation management platform built for WeMakeDevs × AWS Winter Hacks 2026. Connects donors, shelters, and volunteers using atomic DynamoDB transactions and transparent rule-based prioritization.
+        </p>
+      </div>
+      <div>
+        <h4>Platform</h4>
+        <a href="{{ url_for('donate_form') }}">Donate Essentials</a>
+        <a href="{{ url_for('request_form') }}">Request Assistance</a>
+        <a href="{{ url_for('donations_page') }}">Donation Inventory</a>
+        <a href="{{ url_for('requests_page') }}">Shelter Requests</a>
+      </div>
+      <div>
+        <h4>Intelligence</h4>
+        <a href="{{ url_for('matching_page') }}">Smart Matching Engine</a>
+        <a href="{{ url_for('wpi_page') }}">Winter Priority Index</a>
+        <a href="{{ url_for('dashboard') }}">Operations Dashboard</a>
+        <a href="{{ url_for('map_page') }}">Interactive Relief Map</a>
+      </div>
+      <div>
+        <h4>Transparency</h4>
+        <a href="{{ url_for('track_page') }}">Track a Relief ID</a>
+        <a href="{{ url_for('deliveries_page') }}">Delivery Coordination</a>
+        <a href="{{ url_for('aws_status') }}">AWS / LocalStack Status</a>
+        <a href="{{ url_for('demo_guide') }}">Guided Demo Workflow</a>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>WinterCare · WeMakeDevs × AWS Winter Hacks 2026</span>
+      <span>Local prototype · AWS services emulated via LocalStack · No real beneficiary data</span>
+    </div>
+  </footer>
+
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js" defer></script>
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,103 @@
+{% extends 'base.html' %}
+{% block title %}Delivery Coordination — WinterCare{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="page-header">
+    <div>
+      <span class="eyebrow"><i data-lucide="truck" class="icon-sm"></i> Delivery &amp; Volunteer Operations</span>
+      <h1>Delivery coordination</h1>
+      <p>Conditional DynamoDB updates prevent multiple volunteers from claiming the same task simultaneously. Track every handoff from allocation to final receipt.</p>
+    </div>
+    <a href="{{ url_for('volunteers_page') }}" class="btn btn-secondary btn-sm"><i data-lucide="users" class="icon-sm"></i> Manage Volunteers ({{ volunteers|length }})</a>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi-card"><span class="kpi-label">Awaiting Pickup</span><div class="kpi-value">{{ summary.allocated }}</div><div class="kpi-sub">Allocated, unassigned</div></div>
+    <div class="kpi-card"><span class="kpi-label">Assigned</span><div class="kpi-value">{{ summary.assigned }}</div><div class="kpi-sub">Claimed by volunteer</div></div>
+    <div class="kpi-card"><span class="kpi-label">In Transit</span><div class="kpi-value">{{ summary.in_transit }}</div><div class="kpi-sub">Picked up / en route</div></div>
+    <div class="kpi-card"><span class="kpi-label">Delivered</span><div class="kpi-value">{{ summary.delivered }}</div><div class="kpi-sub">Completed deliveries</div></div>
+  </div>
+
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px;">
+    <a href="{{ url_for('deliveries_page') }}" class="btn btn-sm {{ 'btn-primary' if not status_filter else 'btn-secondary' }}">All</a>
+    {% for st in stages %}
+      <a href="{{ url_for('deliveries_page', status=st) }}" class="btn btn-sm {{ 'btn-primary' if status_filter == st else 'btn-secondary' }}">{{ st }}</a>
+    {% endfor %}
+  </div>
+
+  {% if deliveries %}
+    <div style="display:grid;gap:16px;">
+      {% for m in deliveries %}
+        <article class="card">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+            <div>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <a class="mono small" style="font-weight:700;" href="{{ url_for('track_page', tracking_id=m.tracking_id) }}">{{ m.tracking_id }}</a>
+                <span class="badge badge-{{ 'ok' if m.status == 'Delivered' else ('high' if m.status in ('Picked Up', 'In Transit') else 'info') }}">{{ m.status }}</span>
+                {% if m.volunteer_name %}<span class="badge badge-low"><i data-lucide="user-check" class="icon-sm"></i> {{ m.volunteer_name }}</span>{% endif %}
+                {% if m.is_demo %}<span class="badge badge-demo">Demo</span>{% endif %}
+              </div>
+              <h3 style="margin:8px 0 2px;font-size:17px;">{{ m.quantity }} {{ m.item }}: {{ m.donor }} → {{ m.shelter }}</h3>
+              <div class="xs muted">{{ m.donor_location }} → {{ m.shelter_location }} · Created {{ m.created|short_dt }}</div>
+            </div>
+            <a href="{{ url_for('track_page', tracking_id=m.tracking_id) }}" class="btn btn-secondary btn-sm">Public View</a>
+          </div>
+
+          <div class="timeline-horizontal">
+            {% for st in stages %}
+              {% set idx = loop.index0 %}
+              <div class="t-step {{ 'done' if idx < m.stage_index else ('current' if idx == m.stage_index else '') }}">
+                <div class="t-dot">{% if idx < m.stage_index %}✓{% else %}{{ loop.index }}{% endif %}</div>
+                <span>{{ st }}</span>
+              </div>
+            {% endfor %}
+          </div>
+
+          {% if m.status == 'Allocated' %}
+            <form action="{{ url_for('claim_delivery', match_id=m.match_id) }}" method="post" style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;border-top:1px solid var(--border);padding-top:14px;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <div class="field" style="min-width:220px;flex:1;">
+                <label for="vol-{{ m.match_id }}">Assign volunteer (atomic conditional lock)</label>
+                <select id="vol-{{ m.match_id }}" name="volunteer_id" required>
+                  <option value="">Select volunteer...</option>
+                  {% for v in volunteers %}
+                    <option value="{{ v.volunteer_id }}">{{ v.name }} ({{ v.city }} · {{ v.vehicle }})</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <button type="submit" class="btn btn-primary btn-sm" {{ 'disabled' if not volunteers }}><i data-lucide="hand" class="icon-sm"></i> Claim Task</button>
+              {% if not volunteers %}<a href="{{ url_for('volunteers_page') }}" class="xs">Register a volunteer first →</a>{% endif %}
+            </form>
+          {% elif m.status != 'Delivered' %}
+            <form action="{{ url_for('update_delivery_status', match_id=m.match_id) }}" method="post" style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;border-top:1px solid var(--border);padding-top:14px;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <div class="field" style="min-width:170px;">
+                <label for="st-{{ m.match_id }}">Advance Status</label>
+                <select id="st-{{ m.match_id }}" name="status">
+                  {% for st in stages %}
+                    {% if loop.index0 > m.stage_index %}
+                      <option value="{{ st }}">{{ st }}</option>
+                    {% endif %}
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="field" style="flex:1;min-width:200px;">
+                <label for="note-{{ m.match_id }}">Optional Status Note</label>
+                <input id="note-{{ m.match_id }}" name="note" maxlength="200" placeholder="e.g. Picked up from hub, arriving in 30m">
+              </div>
+              <button type="submit" class="btn btn-amber btn-sm"><i data-lucide="check" class="icon-sm"></i> Update Status</button>
+            </form>
+          {% endif %}
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="panel empty-state">
+      <div class="feature-icon"><i data-lucide="truck" class="icon-lg"></i></div>
+      <h3>No deliveries in this view</h3>
+      <p>Run smart matching to create allocations that volunteers can claim and deliver.</p>
+      <a href="{{ url_for('matching_page') }}" class="btn btn-primary btn-sm">Go to Smart Matching</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

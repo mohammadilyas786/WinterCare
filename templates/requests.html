@@ -1,0 +1,129 @@
+{% extends 'base.html' %}
+{% block title %}Shelter Requests — WinterCare{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="page-header">
+    <div>
+      <span class="eyebrow"><i data-lucide="home" class="icon-sm"></i> Shelter Operations</span>
+      <h1>Shelter requests &amp; priority queue</h1>
+      <p>Critical and high-urgency requests are highlighted and scored with the transparent Winter Priority Index (WPI).</p>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <a href="{{ url_for('report', type='requests') }}" class="btn btn-secondary btn-sm"><i data-lucide="download" class="icon-sm"></i> Export CSV</a>
+      <a href="{{ url_for('request_form') }}" class="btn btn-primary btn-sm"><i data-lucide="plus" class="icon-sm"></i> New Request</a>
+    </div>
+  </div>
+
+  {% if critical_highlight %}
+    <div class="panel" style="margin-bottom:20px;border-color:var(--crit-border);background:var(--crit-bg);">
+      <div class="panel-head" style="margin-bottom:12px;">
+        <h2 style="font-size:16px;color:var(--crit);display:flex;align-items:center;gap:8px;">
+          <i data-lucide="alert-triangle" class="icon"></i> Urgent Attention Required
+        </h2>
+        <a href="{{ url_for('matching_page') }}" class="btn btn-amber btn-sm">Match Priority Shelters</a>
+      </div>
+      <div class="grid-4">
+        {% for r in critical_highlight %}
+          <div class="card" style="padding:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <span class="badge badge-{{ r.urgency|lower }}">{{ r.urgency }}</span>
+              <strong class="xs">WPI {{ r.wpi.score }}</strong>
+            </div>
+            <strong class="small" style="display:block;">{{ r.name }}</strong>
+            <div class="xs muted">{{ r.location }} · {{ r.remaining }} {{ r.item }} pending</div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  {% endif %}
+
+  <div class="kpi-grid">
+    <div class="kpi-card"><span class="kpi-label">Total Requested</span><div class="kpi-value">{{ summary.requested }}</div><div class="kpi-sub">{{ requests|length }} of {{ total_count }} shown</div></div>
+    <div class="kpi-card"><span class="kpi-label">Pending Demand</span><div class="kpi-value">{{ summary.pending }}</div><div class="kpi-sub">Units awaiting allocation</div></div>
+    <div class="kpi-card"><span class="kpi-label">Fulfilled Units</span><div class="kpi-value">{{ summary.fulfilled }}</div><div class="kpi-sub">Matched with donors</div></div>
+    <div class="kpi-card"><span class="kpi-label">Critical Open</span><div class="kpi-value">{{ summary.critical }}</div><div class="kpi-sub">Require immediate action</div></div>
+  </div>
+
+  <form class="filter-bar" method="get" action="{{ url_for('requests_page') }}">
+    <div class="field" style="flex:2;">
+      <label for="q">Search</label>
+      <input id="q" name="q" value="{{ filters.q }}" placeholder="Shelter, tracking ID, city, or item...">
+    </div>
+    <div class="field">
+      <label for="urgency">Urgency</label>
+      <select id="urgency" name="urgency">
+        <option value="">All levels</option>
+        {% for u in URGENCY_LEVELS %}<option {{ 'selected' if filters.urgency == u }}>{{ u }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="category">Category</label>
+      <select id="category" name="category">
+        <option value="">All categories</option>
+        {% for item in ITEMS %}<option {{ 'selected' if filters.category == item }}>{{ item }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="city">City</label>
+      <select id="city" name="city">
+        <option value="">All cities</option>
+        {% for city in cities %}<option {{ 'selected' if filters.city == city }}>{{ city }}</option>{% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+    <a href="{{ url_for('requests_page') }}" class="btn btn-secondary btn-sm">Reset</a>
+  </form>
+
+  <div class="panel">
+    {% if requests %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>WPI</th>
+              <th>Shelter &amp; ID</th>
+              <th>Location</th>
+              <th>Item Needed</th>
+              <th>Pending / Total</th>
+              <th>Fulfillment</th>
+              <th>Urgency &amp; Due</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in requests %}
+              <tr>
+                <td><div class="wpi-ring {{ r.wpi.badge }}" style="width:44px;height:44px;font-size:13px;" title="{{ r.wpi.explanation }}">{{ r.wpi.score|round(0)|int }}<small>WPI</small></div></td>
+                <td>
+                  <strong>{{ r.name }}</strong>
+                  {% if r.is_demo %}<span class="badge badge-demo" style="padding:1px 6px;font-size:10px;margin-left:4px;">Demo</span>{% endif %}
+                  <div><a class="mono xs" href="{{ url_for('track_page', tracking_id=r.tracking_id) }}">{{ r.tracking_id }}</a> · <span class="xs soft">{{ r.beneficiaries }} ppl{% if r.beneficiaries_estimated %} est.{% endif %}</span></div>
+                </td>
+                <td>{{ r.location }}{% if r.area %}<div class="xs soft">{{ r.area }}</div>{% endif %}</td>
+                <td><strong>{{ r.item }}</strong></td>
+                <td><strong>{{ r.remaining }}</strong> / {{ r.quantity }}</td>
+                <td style="min-width:125px;">
+                  <div class="xs muted">{{ r.fulfillment_pct }}% fulfilled</div>
+                  <div class="progress-track"><div class="progress-fill {{ 'critical' if r.urgency == 'Critical' else ('high' if r.urgency == 'High' else '') }}" style="width: {{ r.fulfillment_pct }}%"></div></div>
+                </td>
+                <td>
+                  <span class="badge badge-{{ r.urgency|lower }}">{{ r.urgency }}</span>
+                  <div class="xs soft" style="margin-top:4px;">{{ r.required_by or 'No deadline' }}</div>
+                </td>
+                <td><span class="badge badge-{{ 'ok' if r.status in ('Delivered', 'Fulfilled') else ('medium' if r.status == 'Partially Fulfilled' else 'info') }}">{{ r.status }}</span></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <div class="feature-icon"><i data-lucide="inbox" class="icon-lg"></i></div>
+        <h3>No matching shelter requests</h3>
+        <p>Adjust your search filters or register a new shelter requirement.</p>
+        <a href="{{ url_for('request_form') }}" class="btn btn-primary btn-sm">Request Assistance</a>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

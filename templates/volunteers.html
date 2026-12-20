@@ -1,0 +1,94 @@
+{% extends 'base.html' %}
+{% block title %}Volunteer Registration &amp; Coordination — WinterCare{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="page-header">
+    <div>
+      <span class="eyebrow"><i data-lucide="users" class="icon-sm"></i> Volunteer Coordination</span>
+      <h1>Volunteers &amp; pickup readiness</h1>
+      <p>Register to claim verified delivery tasks. Contact information is masked and never exposed publicly.</p>
+    </div>
+    <a href="{{ url_for('deliveries_page') }}" class="btn btn-primary btn-sm"><i data-lucide="truck" class="icon-sm"></i> Open Delivery Queue ({{ open_tasks|length }} open)</a>
+  </div>
+
+  {% if error %}
+    <div class="alert alert-error"><i data-lucide="alert-circle" class="icon"></i><span>{{ error }}</span></div>
+  {% endif %}
+
+  <div class="grid-2" style="align-items:start;">
+    <div class="panel">
+      <h2 style="margin-top:0;">Register as a volunteer</h2>
+      <form method="post" action="{{ url_for('volunteers_page') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-grid">
+          <div class="field full">
+            <label for="v-name">Full Name *</label>
+            <input id="v-name" name="name" required maxlength="100" placeholder="e.g. Rohan Patel (Demo)">
+          </div>
+          <div class="field">
+            <label for="v-city">Operating City *</label>
+            <input id="v-city" name="city" list="v-cities" required maxlength="80" placeholder="e.g. Bengaluru">
+            <datalist id="v-cities">{% for c in SUPPORTED_CITIES %}<option value="{{ c }}"></option>{% endfor %}</datalist>
+          </div>
+          <div class="field">
+            <label for="v-vehicle">Vehicle Type</label>
+            <select id="v-vehicle" name="vehicle">
+              <option>Two-wheeler</option>
+              <option>Hatchback</option>
+              <option>SUV</option>
+              <option>Cargo Van</option>
+              <option>Public Transit / Foot</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="v-avail">Availability</label>
+            <input id="v-avail" name="availability" maxlength="60" placeholder="e.g. Evenings & Weekends">
+          </div>
+          <div class="field">
+            <label for="v-contact">Contact (masked privately)</label>
+            <input id="v-contact" name="contact" maxlength="100" placeholder="Optional phone or email">
+          </div>
+        </div>
+        <button type="submit" class="btn btn-amber" style="margin-top:18px;width:100%;"><i data-lucide="user-plus" class="icon-sm"></i> Join Relief Volunteers</button>
+      </form>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Registered volunteers</h2>
+        <span class="badge badge-info">{{ volunteers|length }} active</span>
+      </div>
+      {% if volunteers %}
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Volunteer</th><th>City</th><th>Vehicle</th><th>Deliveries</th></tr></thead>
+            <tbody>
+              {% for v in volunteers %}
+                <tr>
+                  <td>
+                    <strong>{{ v.name }}</strong>
+                    {% if v.is_demo %}<span class="badge badge-demo" style="padding:1px 6px;font-size:10px;margin-left:4px;">Demo</span>{% endif %}
+                    <div class="xs soft">{{ v.availability }}</div>
+                  </td>
+                  <td>{{ v.city }}</td>
+                  <td class="small">{{ v.vehicle }}</td>
+                  <td><strong>{{ v.completed_deliveries or 0 }}</strong></td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="small muted" style="margin:0;">No volunteers registered yet. Register on the left to start claiming delivery tasks.</p>
+      {% endif %}
+
+      <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border);">
+        <h3 style="margin:0 0 8px;font-size:15px;">Active tasks snapshot</h3>
+        <p class="small muted" style="margin:0;">
+          <strong>{{ open_tasks|length }}</strong> unassigned allocation(s) awaiting volunteer pickup · <strong>{{ active_tasks|length }}</strong> task(s) currently assigned or in transit.
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

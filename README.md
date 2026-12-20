@@ -232,9 +232,6 @@ Run the automated test suite (tests validation, CSRF, smart matching, partial fu
 ---
 
 ## Team & Submission
-- **Team Members:** `[Add team member names and roles]`
+- **Team Members:** Dudekula Mohammad Ilyas,Yugandhar Reddy M ,Mohammed Nawaz
 - **GitHub Repository:** https://github.com/mohammadilyas786/WinterCare
-- **YouTube Demo Video:** `[Add YouTube demo URL]`
 
-## AI Tool Usage Disclosure
-Initial prototype scaffold and documentation were assisted with ChatGPT. The comprehensive full-stack redesign, backend upgrades (weighted matching engine, WPI, Open-Meteo integration, CSRF/nonce security, volunteer/delivery coordination, Leaflet map, Chart.js dashboard), automated test suite, and updated documentation were assisted with **Google Antigravity**. Review hackathon rules and disclose all AI tools used in your submission form.
